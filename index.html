@@ -191,6 +191,8 @@ select.sel{background:#0E1116;border:1px solid var(--line2);color:var(--txt);bor
 @keyframes nmRoyal {0%,100%{background-position:0% 0}50%{background-position:100% 0}}
 /* ---------- ornament + effect pickers ---------- */
 .memwrap{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px}
+.notec{width:100%;margin-top:10px;border-top:1px solid var(--line2);padding-top:12px}
+.notec textarea{min-height:78px}
 @media (max-width:720px){.memwrap{grid-template-columns:1fr}}
 .pick{min-width:0}
 .pick-h{font-size:11.5px;color:var(--mut);margin:0 0 7px;font-weight:700;letter-spacing:.2px}
@@ -266,7 +268,7 @@ const OWNERS = ['dokdok1025@gmail.com','dokdok9130@gmail.com'];
 const M = { notice:'ezadmin:notice', fx:'ezadmin:fx', season:'ezadmin:season', cert:'ezadmin:cert' };
 const FX_LABEL = { none:'بدون تأثير', banner:'بانر مضيّء', shimmer:'لمعة معدن', glow:'توهج', liquid:'ذهب سايل',
   neon:'نيون', shadow:'ظل متحرك', chrome:'كروم', aurora:'شفق', depth:'حفر ثلاثي الأبعاد', foil:'ورق ذهبي',
-  glass:'زجاج', ember:'جمر' };
+  glass:'زجاج', ember:'جمر', diamond:'ألماظ', fire:'لهب', royal:'ملكي' };
 const FX_FRAMES = { none:'بدون إطار', fire:'نار', smoke:'دخان', ice:'تلج', neon:'نيون', gold:'ذهب', light:'برق' };
 const FX_OVER = { none:'بدون تأثير على الصورة', burst:'نار بتولّع', wings:'أجنحة', shawl:'شال خليجي',
   foil:'ورق ذهبي', rays:'أشعة نور', sparks:'شرار', rain:'مطر ذهبي', plasma:'هالة ذهبية', hearts:'قلوب طايرة',
@@ -275,7 +277,7 @@ const FX_OVER = { none:'بدون تأثير على الصورة', burst:'نار 
 const st = {
   sess: null, me: null, owner: false, demo: false,
   tab: 'notice', busy: '',
-  members: [], notices: [], grants: {}, certs: [], season: null, reports: [], confirmReport: null, confirmMember: null,
+  members: [], notices: [], grants: {}, certs: [], season: null, reports: [], confirmReport: null, confirmMember: null, noteTo: null, noteText: '',
   q: '', noticeText: ''
 };
 
@@ -334,8 +336,7 @@ function ornCell(m, k){
     + '<span class="pkey">' + (k || 'بدون') + '</span></button>';
 }
 function fxCell(m, k){
-  const g = Object.assign({ name:'none', frame:null, crown:false }, st.grants[m.id] || {});
-  const on = (g.name || 'none') === k;
+  const on = (m.name_effect || 'none') === k;
   const cls = (k !== 'none' && FX_HAS_CSS[k]) ? ' nm-' + k : '';
   const sample = m.name || 'اسم تجريبي';
   return '<button type="button" class="pcell' + (on ? ' on' : '') + '" onclick="setEffect(\'' + m.id + '\',\'' + k + '\')" title="' + esc(FX_LABEL[k] || '') + '">'
@@ -406,7 +407,7 @@ async function loadMe(){
 }
 async function loadAll(){
   const [pm, pn, pf, pc, ps] = await Promise.all([
-    api('/rest/v1/profiles?select=id,name,level,xp,ornament,created_at&order=xp.desc&limit=500'),
+    api('/rest/v1/profiles?select=id,name,level,xp,ornament,name_effect,created_at&order=xp.desc&limit=500'),
     api('/rest/v1/posts?link_url=eq.' + M.notice + '&select=id,body,created_at&order=created_at.desc&limit=50'),
     api('/rest/v1/posts?link_url=eq.' + M.fx + '&select=id,body,created_at&order=created_at.desc&limit=200'),
     api('/rest/v1/posts?link_url=eq.' + M.cert + '&select=id,body,created_at&order=created_at.desc&limit=200'),
@@ -456,11 +457,58 @@ async function writeRow(marker, body, okMsg){
   }
 }
 
+function noteErr(t){
+  if (/أطول من 200/.test(t)) return 'الإشعار أطول من 200 حرف، اختصر النص';
+  if (/قصير/.test(t)) return 'الإشعار قصير، لازم 3 حروف على الأقل';
+  if (/admin only/i.test(t)) return 'الحساب ده مش حساب مالك';
+  if (/مفيش عضو/.test(t)) return 'العضو ده مش موجود';
+  return 'مش قادر أبعت الإشعار';
+}
+
 async function sendNotice(){
   const text = st.noticeText.trim();
   if (text.length < 3){ toast('اكتب نص الإشعار الأول'); return; }
-  const ok = await writeRow(M.notice, text, 'الإشعار اتبعت لكل الأعضاء');
-  if (ok){ st.noticeText = ''; await loadAll(); render(); }
+  if (text.length > 200){ toast('الإشعار أطول من 200 حرف'); return; }
+  st.busy = M.notice; render();
+  try{
+    const r = await api('/rest/v1/rpc/send_notice', { method:'POST', body: JSON.stringify({ target:null, body:text }) });
+    if (!r.ok){
+      const t = await r.text();
+      toast(noteErr(t)); console.warn('send_notice all failed', r.status, t);
+      return;
+    }
+    const n = Number(await r.json().catch(() => 0)) || 0;
+    const ok = await writeRow(M.notice, text, 'الإشعار اتبعت لـ ' + num(n) + ' عضو');
+    if (ok){ st.noticeText = ''; await loadAll(); render(); }
+  }catch(e){ toast('النت قطع، جرّب تاني'); }
+  finally{ st.busy = ''; render(); }
+}
+
+function askNotice(id){ st.noteTo = id; st.noteText = ''; render(); setTimeout(() => { const el = document.getElementById('nto'); if (el) el.focus(); }, 30); }
+function cancelNotice(){ st.noteTo = null; st.noteText = ''; render(); }
+function onNoteInput(v){
+  st.noteText = v;
+  const el = document.querySelector('.notec .count'); if (el) el.textContent = num(200 - v.length) + ' حرف متبقي';
+  const b = document.getElementById('noteb'); if (b) b.disabled = v.trim().length < 3 || st.busy === 'notice-one';
+}
+
+async function sendNoticeTo(uid){
+  const text = st.noteText.trim();
+  if (text.length < 3){ toast('اكتب نص الإشعار الأول'); return; }
+  if (text.length > 200){ toast('الإشعار أطول من 200 حرف'); return; }
+  st.busy = 'notice-one'; render();
+  try{
+    const r = await api('/rest/v1/rpc/send_notice', { method:'POST', body: JSON.stringify({ target:uid, body:text }) });
+    if (!r.ok){
+      const t = await r.text();
+      toast(noteErr(t)); console.warn('send_notice one failed', r.status, t);
+      return;
+    }
+    await r.json().catch(() => 1);
+    st.noteText = ''; st.noteTo = null;
+    toast('الإشعار وصل للعضو');
+  }catch(e){ toast('النت قطع، جرّب تاني'); }
+  finally{ st.busy = ''; render(); }
 }
 
 async function setGrant(uid, patch){
@@ -519,7 +567,7 @@ function viewTabs(){
 }
 
 function viewNotice(){
-  const left = 220 - st.noticeText.length;
+  const left = 200 - st.noticeText.length;
   return `<div class="card">
     <div class="card-h"><h2>إشعار لكل الأعضاء</h2><div class="spacer"></div><span class="badge">${num(st.members.length)} عضو</span></div>
     <div class="card-b">
@@ -530,6 +578,7 @@ function viewNotice(){
           ${st.busy===M.notice ? 'بيتبعت...' : 'ابعت للكل'}
         </button>
       </div>
+      <div class="hint" style="font-size:12px;color:var(--mut);margin-top:10px">الإشعار ده بيتسجل في قائمة إشعارات التطبيق عند كل الأعضاء.</div>
       ${st.demo ? '<div class="demo">معاينة: البيانات دي وهمية، ومفيش إشعار بيتبعت فعلاً من هنا.</div>' : ''}
     </div>
     <div class="card-h" style="border-top:1px solid var(--line2);border-bottom:none"><h2>اللي اتبعت</h2><div class="spacer"></div><div class="hint">آخر ${num(st.notices.length)} إشعار</div></div>
@@ -541,12 +590,15 @@ function viewNotice(){
 
 function memberRow(m){
   const g = Object.assign({ name:'none', frame:null, crown:false }, st.grants[m.id] || {});
-  const nmCls = g.name && g.name !== 'none' ? ' nm-' + g.name : '';
+  const nmCls = m.name_effect ? ' nm-' + m.name_effect : '';
+  const ornName = ORN[m.ornament || ''] || 'بدون زينة';
+  const fxName = FX_LABEL[m.name_effect || 'none'] || 'بدون تأثير';
   return `<div class="mem">
     <div class="av ${g.frame === 'fire' ? 'fire' : ''}">${esc(initials(m.name))}</div>
     <div class="who">
       <div class="nm"><span class="nm${nmCls}">${ornDot(m.ornament)}${esc(m.name || 'عضو')}</span></div>
       <div class="meta">المستوى ${num(m.level)} · ${num(m.xp)} نقطة</div>
+      <div class="meta">التاج: ${esc(ornName)} · تأثير الاسم: ${esc(fxName)}</div>
     </div>
     <div class="ctrls">
       <select class="sel" onchange="setFrame('${m.id}', this.value)">
@@ -555,8 +607,19 @@ function memberRow(m){
       <select class="sel" onchange="setOver('${m.id}', this.value)">
         ${Object.keys(FX_OVER).map((k) => `<option value="${k}" ${(g.over||'none')===k?'selected':''}>${FX_OVER[k]}</option>`).join('')}
       </select>
+      <button class="tg" type="button" onclick="askNotice('${m.id}')">إشعار</button>
       <button class="tg" type="button" onclick="askCert('${m.id}')">${IC.cap} شهادة</button>
     </div>
+    ${st.noteTo === m.id ? `<div class="notec">
+      <textarea id="nto" placeholder="إشعار للعضو ${esc(m.name || '')} — 200 حرف كحد أقصى" oninput="onNoteInput(this.value)">${esc(st.noteText)}</textarea>
+      <div class="row between" style="margin-top:10px">
+        <div class="count">${num(200 - st.noteText.length)} حرف متبقي</div>
+        <div class="row">
+          <button class="btn sm ghost" type="button" onclick="cancelNotice()">إلغاء</button>
+          <button class="btn sm" id="noteb" type="button" onclick="sendNoticeTo('${m.id}')" ${(st.busy === 'notice-one' || st.noteText.trim().length < 3) ? 'disabled' : ''}>${st.busy === 'notice-one' ? 'بيتبعت...' : 'ابعت للعضو'}</button>
+        </div>
+      </div>
+    </div>` : ''}
     <div class="memwrap">
       <div class="pick">
         <div class="pick-h">التاج — اختار الصورة اللي العضو بياخدها</div>
@@ -663,7 +726,7 @@ function viewMembers(){
   const rows = st.members.filter((m) => !q || String(m.name || '').toLowerCase().indexOf(q) >= 0);
   return `<div class="card">
     <div class="card-h"><h2>الأعضاء</h2><div class="spacer"></div><span class="badge">${num(st.members.length)}</span></div>
-    <div class="card-b"><div class="row"><input class="search" placeholder="دوّر بالاسم" value="${esc(st.q)}" oninput="onSearch(this.value)"><div class="hint" style="font-size:12px;color:var(--mut)">التاج والإطار وتأثير الاسم بيتحفظوا على السيرفر باسم حسابك.</div></div>
+    <div class="card-b"><div class="row"><input class="search" placeholder="دوّر بالاسم" value="${esc(st.q)}" oninput="onSearch(this.value)"><div class="hint" style="font-size:12px;color:var(--mut)">التاج وتأثير الاسم بيتحفظوا على بروفايل العضو نفسه، والإطار على السيرفر باسم حسابك.</div></div>
     </div>
     <div class="list">${rows.length ? rows.slice(0, 200).map(memberRow).join('') : '<div class="empty">مفيش عضو بالاسم ده</div>'}</div>
   </div>`;
@@ -734,8 +797,8 @@ function render(){
 }
 
 /* ---------- events ---------- */
-function setTab(k){ st.tab = k; st.confirmSeason = false; render(); }
-function onNoticeInput(v){ st.noticeText = v; const left = 220 - v.length; const el = document.querySelector('.count'); if (el) el.textContent = num(left) + ' حرف متبقي'; const b = document.querySelector('.card-b .btn'); if (b) b.disabled = !st.owner || st.demo || v.trim().length < 3 || st.busy === M.notice; }
+function setTab(k){ st.tab = k; st.confirmSeason = false; st.noteTo = null; st.noteText = ''; render(); }
+function onNoticeInput(v){ st.noticeText = v; const left = 200 - v.length; const el = document.querySelector('.count'); if (el) el.textContent = num(left) + ' حرف متبقي'; const b = document.querySelector('.card-b .btn'); if (b) b.disabled = !st.owner || st.demo || v.trim().length < 3 || st.busy === M.notice; }
 function onSearch(v){ st.q = v; const keep = v; render(); const el = document.querySelector('.search'); if (el){ el.value = keep; el.focus(); } }
 async function setOrnament(id, value){
   if (st.demo){ toast('دي معاينة بس'); return; }
@@ -757,7 +820,25 @@ async function setOrnament(id, value){
   }catch(e){ toast('النت قطع، جرّب تاني'); }
 }
 function toggleFire(id){ if (st.demo){ toast('دي معاينة بس'); return; } const g = st.grants[id] || {}; setGrant(id, { frame: g.frame === 'fire' ? null : 'fire' }); }
-function setEffect(id, name){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { name: name }); }
+async function setEffect(id, name){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  try{
+    const r = await api('/rest/v1/rpc/set_name_effect', { method:'POST', body: JSON.stringify({ target:id, val:name }) });
+    if (!r.ok){
+      const t = await r.text();
+      let msg = 'مش قادر أحفظ تأثير الاسم';
+      if (/admin only/i.test(t)) msg = 'الحساب ده مش حساب مالك';
+      else if (/غير معروف/.test(t)) msg = 'التأثير ده مش موجود في التطبيق';
+      else if (/no such profile/i.test(t)) msg = 'العضو ده مش موجود';
+      toast(msg); console.warn('name_effect failed', r.status, t);
+      await loadAll(); render(); return;
+    }
+    const m = st.members.find((x) => x.id === id);
+    if (m) m.name_effect = (name && name !== 'none') ? name : null;
+    toast((name && name !== 'none') ? 'تأثير الاسم اتحفظ على بروفايل العضو' : 'اتشال تأثير الاسم');
+    render();
+  }catch(e){ toast('النت قطع، جرّب تاني'); }
+}
 function setFrame(id, f){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { frame: f === 'none' ? null : f }); }
 function setOver(id, o){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { over: o === 'none' ? null : o }); }
 function askCert(id){ st.tab = 'certs'; render(); setTimeout(() => { const s = document.getElementById('certm'); if (s) s.value = id; const t = document.getElementById('certt'); if (t) t.focus(); }, 30); }
