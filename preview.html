@@ -1341,7 +1341,12 @@ async function setEffect(id, name){
   }catch(e){ toast('النت قطع، جرّب تاني'); }
 }
 function setFrame(id, f){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { frame: f === 'none' ? null : f }); }
-function setOver(id, o){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { over: o === 'none' ? null : o }); }
+async function setOver(id, o){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  const val = (o === 'none' || !o) ? null : o;
+  await setOrnament(id, val);
+  await setGrant(id, { ornament: val });
+}
 function askCert(id){ st.tab = 'certs'; render(); setTimeout(() => { const s = document.getElementById('certm'); if (s) s.value = id; const t = document.getElementById('certt'); if (t) t.focus(); }, 30); }
 function sendCertForm(){
   const uid = (document.getElementById('certm') || {}).value;
