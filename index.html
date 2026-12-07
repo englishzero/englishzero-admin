@@ -263,6 +263,9 @@ select.sel{background:#0E1116;border:1px solid var(--line2);color:var(--txt);bor
   .mem .who{min-width:100%}
   .ctrls{width:100%}
 }
+
+input.sel, textarea.sel{background:#171B22!important;color:#F2F3F5!important;border:1px solid rgba(255,255,255,.10)!important;border-radius:10px;padding:9px 12px;font:inherit;min-height:40px;outline:none}
+input.sel::placeholder{color:#8E96A3}
 </style>
 </head>
 <body>
@@ -724,111 +727,8 @@ function viewMember(){
 }
 
 
-function paintCups(root){
-  const wrap = root.querySelector('.wrap'); if (!wrap || document.getElementById('cups')) return;
-  const top = [...st.members].sort((a,b) => Number(b.xp||0) - Number(a.xp||0)).slice(0,3);
-  if (!top.length) return;
-  const medal = ['🥇','🥈','🥉'], col = ['#FFC61A','#C9D2DD','#C98A4B'];
-  const d = document.createElement('div'); d.id = 'cups';
-  d.innerHTML = '<div class="card"><div class="card-h"><h2>الترتيب</h2><div class="spacer"></div><span class="badge">أعلى 3 نقاط</span></div><div class="card-b">' + top.map((m,i) =>
-    '<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)"><div class="row" style="gap:10px;align-items:center"><span style="font-size:22px">' + medal[i] + '</span>' + avaHtml(m, 34) + '<b style="color:' + col[i] + '">' + esc(m.name||'عضو') + '</b></div><div class="hint">' + num(m.xp) + ' نقطة · مستوى ' + num(m.level) + '</div></div>').join('') + '</div></div>';
-  wrap.insertBefore(d, wrap.children[1] || null);
-}
-function mountMemberExtras(root){
-  const m = st.members.find((x) => x.id === st.memberId); if (!m) return;
-  const wrap = root.querySelector('.wrap'); if (!wrap || document.getElementById('mx')) return;
-  const d = document.createElement('div'); d.id = 'mx';
-  const lv = [1,2,3,4,5,6,7].map((n) => '<option value="' + n + '">مستوى ' + n + '</option>').join('');
-  d.innerHTML = '<div class="card"><div class="card-h"><h2>النقاط</h2><div class="spacer"></div><span class="badge">' + num(m.xp_balance||0) + ' نقطة متاحة · ' + num(m.xp) + ' إجمالي</span></div>' +
-    '<div class="card-b"><div class="row"><input class="sel" id="xpAmt" type="number" placeholder="100 أو -50" style="max-width:150px"><input class="sel" id="xpNote" placeholder="سبب التغيير" style="flex:1;min-width:140px"><button class="btn sm" type="button" onclick="saveXp(\'' + m.id + '\')">طبّق</button></div><div class="hint" id="xpMsg" style="margin-top:8px"></div></div></div>' +
-    '<div class="card"><div class="card-h"><h2>الشهادات</h2><div class="spacer"></div><span class="badge" id="certCount">…</span></div>' +
-    '<div class="card-b"><div class="row"><select class="sel" id="certLevel">' + lv + '</select><button class="btn sm" type="button" onclick="grantCert(\'' + m.id + '\')">امنح شهادة</button></div><div id="certList" style="margin-top:12px"></div><div class="hint" id="certMsg" style="margin-top:8px"></div></div></div>' +
-    '<div class="card"><div class="card-h"><h2>بوستاته</h2><div class="spacer"></div><span class="badge" id="postCount">…</span></div><div class="card-b" id="postList"></div></div>';
-  wrap.appendChild(d);
-  loadXpCertsPosts(m.id);
-}
-async function loadXpCertsPosts(id){
-  try{
-    const r = await api('/rest/v1/certificates?select=id,serial,kind,level,issued_at,revoked&user_id=eq.' + id + '&order=issued_at.desc');
-    const cs = r.ok ? await r.json() : [];
-    const el = document.getElementById('certCount'); if (el) el.textContent = num(cs.length) + ' شهادة';
-    const list = document.getElementById('certList');
-    if (list) list.innerHTML = cs.length ? cs.map((c) => '<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line2)"><div><b>' + esc(c.serial) + '</b> <span class="hint">مستوى ' + num(c.level) + ' · ' + esc(c.kind) + '</span>' + (c.revoked ? ' <span class="badge" style="color:#FF8080">ملغاة</span>' : '') + '</div>' + (c.revoked ? '' : '<button class="btn sm ghost" type="button" onclick="revokeCert(\'' + c.serial + '\')">إلغاء</button>') + '</div>').join('') : '<div class="hint">مفيش شهادات لسه.</div>';
-  }catch(e){}
-  try{
-    const r2 = await api('/rest/v1/posts?select=id,body,hidden,removed,created_at,media_path&author=eq.' + id + '&order=created_at.desc&limit=50');
-    const ps = r2.ok ? await r2.json() : [];
-    const pc = document.getElementById('postCount'); if (pc) pc.textContent = num(ps.length) + ' بوست';
-    const pl = document.getElementById('postList');
-    if (pl) pl.innerHTML = ps.length ? ps.map((p) => '<div style="padding:10px 0;border-bottom:1px solid var(--line2)"><div style="font-size:14px">' + esc((p.body||'').slice(0,160) || '(بدون كلام)') + '</div>' +
-      (p.media_path ? '<img class="rp-img" data-media="' + esc(p.media_path) + '" alt="">' : '') +
-      '<div class="row" style="gap:8px;margin-top:8px">' + (p.removed ? '<span class="badge" style="color:#FF8080">متشال</span>' : '') + (p.hidden ? '<span class="badge">مخفي</span>' : '') +
-      '<button class="btn sm ghost" type="button" onclick="editPost(\'' + p.id + '\')">تعديل</button><button class="btn sm danger" type="button" onclick="deletePost(\'' + p.id + '\')">مسح</button></div></div>').join('') : '<div class="hint">مفيش بوستات.</div>';
-    if (pl) hydrateMedia(pl);
-  }catch(e){}
-}
-async function saveXp(id){
-  const amt = Number((document.getElementById('xpAmt')||{}).value || 0);
-  const note = ((document.getElementById('xpNote')||{}).value || '').trim();
-  const msg = document.getElementById('xpMsg');
-  if (!amt) { if (msg) msg.textContent = 'اكتب رقم غير صفر'; return; }
-  if (msg) msg.textContent = '…';
-  const r = await api('/rest/v1/rpc/admin_add_xp', { method:'POST', body: JSON.stringify({ target:id, amount:amt, note:note || null }) });
-  const t = await r.text();
-  if (!r.ok){ if (msg) msg.textContent = errText(t) || 'مش ممكن'; return; }
-  const bal = Number(t);
-  if (msg) msg.textContent = 'تم. الرصيد بقى ' + bal + ' نقطة';
-  const m = st.members.find((x) => x.id === id); if (m) m.xp_balance = bal;
-}
-async function grantCert(id){
-  const lvl = Number((document.getElementById('certLevel')||{}).value || 1);
-  const msg = document.getElementById('certMsg');
-  if (msg) msg.textContent = '…';
-  const r = await api('/rest/v1/rpc/issue_certificate', { method:'POST', body: JSON.stringify({ p_member:id, p_kind:'level', p_level:lvl }) });
-  const t = await r.text();
-  if (!r.ok){ if (msg) msg.textContent = errText(t) || 'مش ممكن'; return; }
-  if (msg) msg.textContent = 'اتمنحت: ' + String(t).replace(/"/g, '');
-  loadXpCertsPosts(id);
-}
-async function revokeCert(serial){
-  if (!confirm('إلغاء الشهادة ' + serial + '؟')) return;
-  const r = await api('/rest/v1/rpc/admin_revoke_certificate', { method:'POST', body: JSON.stringify({ p_serial:serial }) });
-  if (!r.ok){ toast(errText(await r.text()) || 'مش ممكن'); return; }
-  if (st.memberId) loadXpCertsPosts(st.memberId);
-}
-async function editPost(id){
-  const v = prompt('نص البوست الجديد:');
-  if (v === null) return;
-  const r = await api('/rest/v1/rpc/edit_post', { method:'POST', body: JSON.stringify({ p_post:id, p_body:v }) });
-  if (!r.ok){ toast(errText(await r.text()) || 'مش ممكن'); return; }
-  if (st.memberId) loadXpCertsPosts(st.memberId);
-}
-async function deletePost(id){
-  if (!confirm('مسح البوست ده نهائي؟')) return;
-  const r = await api('/rest/v1/rpc/delete_post', { method:'POST', body: JSON.stringify({ p_post:id }) });
-  if (!r.ok){ toast(errText(await r.text()) || 'مش ممكن'); return; }
-  if (st.memberId) loadXpCertsPosts(st.memberId);
-}
-
 const REASON_AR = { harassment:'إساءة أو تحرش', spam:'سبام', adult:'محتوى للكبار', hate:'كراهية', other:'حاجة تانية' };
 const SUPA_MEDIA = SUPA.url + '/storage/v1/object/public/media/';
-const signedCache = {};
-async function signedUrl(path){
-  if (!path) return '';
-  if (/^(data:|https?:)/.test(path)) return path;
-  if (signedCache[path]) return signedCache[path];
-  try{
-    const r = await api('/storage/v1/object/sign/media/' + path.split('/').map(encodeURIComponent).join('/'), { method:'POST', body: JSON.stringify({ expiresIn: 3600 }) });
-    if (!r.ok) return '';
-    const j = await r.json();
-    const u = SUPA.url + '/storage/v1' + (j.signedURL || j.signedUrl || '');
-    signedCache[path] = u; return u;
-  }catch(e){ return ''; }
-}
-async function hydrateMedia(root){
-  const imgs = [...root.querySelectorAll('img[data-media]')];
-  for (const im of imgs){ const u = await signedUrl(im.getAttribute('data-media')); if (u) im.src = u; }
-}
 
 async function loadReports(){
   if (st.demo){ return; }
@@ -852,7 +752,7 @@ function viewReports(){
     } else if (rep.target_kind === 'post'){
       target = (rep.post_body ? '<div class="rp-body">' + esc(rep.post_body) + '</div>'
                 : '<div class="rp-body" style="color:var(--mut)">بوست من غير كلام</div>')
-        + (rep.post_media ? '<img class="rp-img" data-media="' + esc(rep.post_media) + '" alt="">' : '')
+        + (rep.post_media ? '<img class="rp-img" src="' + SUPA_MEDIA + esc(rep.post_media) + '" alt="">' : '')
         + (rep.post_hidden ? '<div class="rp-note">البوست ده متشال خلاص</div>' : '');
     } else {
       target = '<div class="rp-body">' + esc(rep.target_kind) + '</div>';
@@ -1052,8 +952,6 @@ function render(){
         : `<div class="chip"><span class="dot"></span><span class="em">${esc(st.me.email)}</span></div><button class="iconbtn" type="button" onclick="signOut()">خروج</button>`}
     </div></div>
     <div class="wrap">${viewTabs()}${viewDemoBanner()}${notOwner}${body}</div>`;
-  if (st.memberId) mountMemberExtras(root); else if (st.tab === 'members') paintCups(root);
-  hydrateMedia(root);
 }
 
 /* ---------- events ---------- */
