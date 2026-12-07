@@ -511,7 +511,7 @@ async function loadMe(){
 }
 async function loadAll(){
   const [pm, pn, pf, pc, ps, pch] = await Promise.all([
-    api('/rest/v1/profiles?select=id,name,avatar_url,level,xp,xp_balance,free_calls,ornament,name_effect,banned,created_at&order=xp.desc&limit=500'),
+    api('/rest/v1/profiles?select=id,name,handle,avatar_url,level,xp,xp_balance,free_calls,ornament,name_effect,banned,created_at&order=xp.desc&limit=500'),
     api('/rest/v1/posts?link_url=eq.' + M.notice + '&select=id,body,created_at&order=created_at.desc&limit=50'),
     api('/rest/v1/posts?link_url=eq.' + M.fx + '&select=id,body,created_at&order=created_at.desc&limit=200'),
     api('/rest/v1/posts?link_url=eq.' + M.cert + '&select=id,body,created_at&order=created_at.desc&limit=200'),
@@ -544,6 +544,7 @@ async function loadAll(){
   }catch(e){ st.callsRate = null; st.lessonPoints = null; st.levelPassPoints = null; }
 
   await loadPosts();
+  await loadGrantsTable();
 }
 
 /* ---------- writes ---------- */
@@ -627,11 +628,22 @@ async function sendNoticeTo(uid){
 }
 
 async function setGrant(uid, patch){
-  const cur = Object.assign({ name:'none', frame:null, crown:false }, st.grants[uid] || {});
+  const cur = Object.assign({ name:'none', frame:null, crown:false, ornament:null }, st.grants[uid] || {});
   const next = Object.assign({}, cur, patch);
   const map = Object.assign({}, st.grants); map[uid] = next;
-  const ok = await writeRow(M.fx, JSON.stringify({ grants: map, at: new Date().toISOString() }), 'اتحفظ');
-  if (ok){ st.grants = map; render(); }
+  let okTable = false;
+  try{
+    const r = await api('/rest/v1/grants?on_conflict=member', { method:'POST',
+      headers:{ Prefer:'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ member: uid, name_effect: next.name || null, frame: next.frame || null,
+        crown: !!next.crown, ornament: next.ornament || null,
+        granted_by: st.me ? st.me.id : null, updated_at: new Date().toISOString() }) });
+    okTable = r.ok;
+    if (!r.ok) console.warn('grants table write failed', r.status, await r.text());
+  }catch(e){}
+  const okRow = await writeRow(M.fx, JSON.stringify({ grants: map, at: new Date().toISOString() }), 'اتحفظ');
+  if (okRow || okTable){ st.grants = map; render(); }
+  if (!okTable) toast('اتحفظ في الصف القديم بس — الجدول رفض الكتابة');
 }
 
 async function grantCert(uid, title){
@@ -1392,7 +1404,7 @@ function memRow(m){
   return '<button type="button" class="rw" onclick="openMember(\'' + m.id + '\')">' +
     avaHtml(m, 38) +
     '<div class="t"><b>' + esc(m.name || 'عضو') + '</b>' +
-    '<small>مستوى ' + num(m.level) + ' · ' + num(m.xp_balance) + ' نقطة</small></div>' +
+    '<small>مستوى ' + num(m.level) + ' · ' + num(m.xp_balance) + ' نقطة · ' + memId(m) + '</small></div>' +
     '<span class="end">' + banned + '›</span></button>';
 }
 function viewPosts(){
@@ -1495,6 +1507,45 @@ async function loadPosts(){
     const r = await api('/rest/v1/posts?link_url=is.null&select=id,author,kind,body,media_path,created_at,hidden,removed&order=created_at.desc&limit=200');
     st.posts = r.ok ? await r.json() : [];
   }catch(e){ st.posts = []; }
+}
+function memId(m){
+  if (m && m.handle) return '@' + String(m.handle).replace(/^@/, '');
+  try{
+    const d = new Date(m.created_at);
+    if (!isNaN(d)) return 'انضم ' + d.toLocaleDateString('en-GB', { day:'2-digit', month:'2-digit' });
+  }catch(e){}
+  return '';
+}
+async function setGrant(uid, patch){
+  const cur = Object.assign({ name:'none', frame:null, crown:false, ornament:null }, st.grants[uid] || {});
+  const next = Object.assign({}, cur, patch);
+  const map = Object.assign({}, st.grants); map[uid] = next;
+  let okTable = false;
+  try{
+    const r = await api('/rest/v1/grants?on_conflict=member', { method:'POST',
+      headers:{ Prefer:'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ member: uid, name_effect: next.name || null, frame: next.frame || null,
+        crown: !!next.crown, ornament: next.ornament || null,
+        granted_by: st.me ? st.me.id : null, updated_at: new Date().toISOString() }) });
+    okTable = r.ok;
+    if (!r.ok) console.warn('grants table write failed', r.status, await r.text());
+  }catch(e){}
+  const okRow = await writeRow(M.fx, JSON.stringify({ grants: map, at: new Date().toISOString() }), 'اتحفظ');
+  if (okRow || okTable){ st.grants = map; render(); }
+  if (!okTable) toast('اتحفظ في الصف القديم بس — الجدول رفض الكتابة');
+}
+async function loadGrantsTable(){
+  try{
+    const r = await api('/rest/v1/grants?select=member,name_effect,frame,crown,ornament&limit=500');
+    if (!r.ok) return;
+    const rows = await r.json();
+    const map = Object.assign({}, st.grants || {});
+    for (const g of rows){
+      map[g.member] = Object.assign({}, map[g.member] || {}, { name: g.name_effect || 'none',
+        frame: g.frame || null, crown: !!g.crown, ornament: g.ornament || null });
+    }
+    st.grants = map;
+  }catch(e){}
 }
 </script>
 </body>
