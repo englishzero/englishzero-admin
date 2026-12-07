@@ -82,6 +82,7 @@ textarea::placeholder{color:#5C6472}
 .mem{display:flex;gap:13px;align-items:center;padding:14px 18px;border-top:1px solid var(--line2);flex-wrap:wrap}
 .mem:first-child{border-top:none}
 .av{width:44px;height:44px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-weight:800;font-size:15px;color:var(--y);background:linear-gradient(160deg,#22262F,#14171D);border:1.5px solid rgba(255,198,26,.5)}
+.od{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:6px;vertical-align:middle}
 .mem .who{flex:1;min-width:150px}
 .mem .nm{font-size:14px;font-weight:700}
 .mem .meta{font-size:11.5px;color:var(--mut);margin-top:3px}
@@ -183,6 +184,22 @@ const IC = {
   cap: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5 12 4l9.5 4.5L12 13z"/><path d="M6 10.6V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.4"/></svg>'
 };
 const crownSvg = (s) => '<svg class="crown" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="#FFC61A" aria-hidden="true"><path d="M3 8l4.2 3.2L12 5l4.8 6.2L21 8l-1.6 10.2H4.6L3 8z"/></svg>';
+/* ornaments: profiles.ornament, set only through the set_ornament rpc. add new values here only. */
+const ORN = {
+  '': 'بدون زينة',
+  crown_yellow: 'تاج ذهبي (للمالك فقط)',
+  crown_fuchsia: 'تاج فوشيا',
+  crown_violet: 'تاج بنفسجي',
+  crown_rose: 'تاج وردي',
+  flowers_fuchsia: 'ورد فوشيا',
+  flowers_violet: 'ورد بنفسجي',
+  hearts_rose: 'قلوب وردية',
+  stars_gold: 'نجوم ذهبية',
+  butterfly_violet: 'فراشة بنفسجية'
+};
+const ORN_COLOR = { crown_yellow:'#FFC61A', crown_fuchsia:'#FF4FD8', crown_violet:'#A970FF', crown_rose:'#FF6FA5',
+  flowers_fuchsia:'#FF4FD8', flowers_violet:'#A970FF', hearts_rose:'#FF6FA5', stars_gold:'#FFC61A', butterfly_violet:'#A970FF' };
+const ornDot = (k) => (k && ORN[k]) ? '<span class="od" style="background:' + (ORN_COLOR[k] || '#FFC61A') + '" title="' + esc(ORN[k]) + '"></span>' : '';
 
 /* ---------- supabase ---------- */
 async function api(path, opts){
@@ -246,7 +263,7 @@ async function loadMe(){
 }
 async function loadAll(){
   const [pm, pn, pf, pc, ps] = await Promise.all([
-    api('/rest/v1/profiles?select=id,name,level,xp,created_at&order=xp.desc&limit=500'),
+    api('/rest/v1/profiles?select=id,name,level,xp,ornament,created_at&order=xp.desc&limit=500'),
     api('/rest/v1/posts?link_url=eq.' + M.notice + '&select=id,body,created_at&order=created_at.desc&limit=50'),
     api('/rest/v1/posts?link_url=eq.' + M.fx + '&select=id,body,created_at&order=created_at.desc&limit=200'),
     api('/rest/v1/posts?link_url=eq.' + M.cert + '&select=id,body,created_at&order=created_at.desc&limit=200'),
@@ -384,11 +401,13 @@ function memberRow(m){
   return `<div class="mem">
     <div class="av ${g.frame === 'fire' ? 'fire' : ''}">${esc(initials(m.name))}</div>
     <div class="who">
-      <div class="nm"><span class="nm${nmCls}">${esc(m.name || 'عضو')}</span>${g.crown ? crownSvg(14) : ''}</div>
+      <div class="nm"><span class="nm${nmCls}">${ornDot(m.ornament)}${esc(m.name || 'عضو')}</span></div>
       <div class="meta">المستوى ${num(m.level)} · ${num(m.xp)} نقطة</div>
     </div>
     <div class="ctrls">
-      <button class="tg ${g.crown?'on':''}" type="button" onclick="toggleCrown('${m.id}')">${IC.crown} تاج</button>
+      <select class="sel" onchange="setOrnament('${m.id}', this.value)" title="الزينة">
+        ${Object.keys(ORN).map((k) => `<option value="${k}" ${((m.ornament||'')===k)?'selected':''}>${ORN[k]}</option>`).join('')}
+      </select>
       <select class="sel" onchange="setFrame('${m.id}', this.value)">
         ${Object.keys(FX_FRAMES).map((k) => `<option value="${k}" ${(g.frame||'none')===k?'selected':''}>${FX_FRAMES[k]}</option>`).join('')}
       </select>
@@ -482,7 +501,25 @@ function render(){
 function setTab(k){ st.tab = k; st.confirmSeason = false; render(); }
 function onNoticeInput(v){ st.noticeText = v; const left = 220 - v.length; const el = document.querySelector('.count'); if (el) el.textContent = num(left) + ' حرف متبقي'; const b = document.querySelector('.card-b .btn'); if (b) b.disabled = !st.owner || st.demo || v.trim().length < 3 || st.busy === M.notice; }
 function onSearch(v){ st.q = v; const keep = v; render(); const el = document.querySelector('.search'); if (el){ el.value = keep; el.focus(); } }
-function toggleCrown(id){ if (st.demo){ toast('دي معاينة بس'); return; } const g = st.grants[id] || {}; setGrant(id, { crown: !g.crown }); }
+async function setOrnament(id, value){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  try{
+    const r = await api('/rest/v1/rpc/set_ornament', { method:'POST', body: JSON.stringify({ target:id, val:value }) });
+    if (!r.ok){
+      const t = await r.text();
+      let msg = 'مش قادر أحفظ الزينة';
+      if (/crown_yellow/i.test(t)) msg = 'التاج الذهبي لحساب المالك بس';
+      else if (/admin only/i.test(t)) msg = 'الحساب ده مش حساب مالك';
+      else if (/ornament_check|invalid input/i.test(t)) msg = 'القيمة دي مش مقبولة';
+      toast(msg); console.warn('ornament failed', r.status, t);
+      await loadAll(); render(); return;
+    }
+    const m = st.members.find((x) => x.id === id);
+    if (m) m.ornament = value || null;
+    toast(value ? 'الزينة اتحفظت' : 'اتشالت الزينة');
+    render();
+  }catch(e){ toast('النت قطع، جرّب تاني'); }
+}
 function toggleFire(id){ if (st.demo){ toast('دي معاينة بس'); return; } const g = st.grants[id] || {}; setGrant(id, { frame: g.frame === 'fire' ? null : 'fire' }); }
 function setEffect(id, name){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { name: name }); }
 function setFrame(id, f){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { frame: f === 'none' ? null : f }); }
