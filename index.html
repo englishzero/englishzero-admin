@@ -920,11 +920,31 @@ async function saveCallRate(){
 }
 async function toggleFreeCalls(id, val){
   if (st.demo){ toast('دي معاينة بس'); return; }
-  const r = await api('/rest/v1/profiles?id=eq.' + id, { method:'PATCH', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ free_calls: val }) });
-  const t = await r.text();
-  if (!r.ok){ toast(errText(t) || 'مش ممكن'); return; }
-  const m = st.members.find((x) => x.id === id); if (m) m.free_calls = val;
-  toast(val ? 'المكالمات بقت مجانية للعضو ده' : 'المكالمات بقت بتتحسب للعضو ده');
+  const m = st.members.find((x) => x.id === id);
+  const before = m ? !!m.free_calls : false;
+  const want = !!val;
+  let ok = false, t = '';
+  try{
+    const r = await api('/rest/v1/profiles?id=eq.' + encodeURIComponent(id), {
+      method:'PATCH',
+      headers:{ Prefer:'return=representation' },
+      body: JSON.stringify({ free_calls: want })
+    });
+    t = await r.text();
+    if (r.ok){
+      let rows = null;
+      try{ rows = JSON.parse(t); }catch(e){ rows = null; }
+      ok = Array.isArray(rows) && rows.length === 1 && !!rows[0] && rows[0].free_calls === want;
+    }
+  }catch(e){ ok = false; }
+  if (!ok){
+    if (m) m.free_calls = before;
+    render();
+    toast(errText(t) || 'مش قادر أغيّر المكالمات المجانية، جرّب تاني');
+    return;
+  }
+  if (m) m.free_calls = want;
+  toast(want ? 'المكالمات بقت مجانية للعضو ده' : 'المكالمات بقت بتتحسب للعضو ده');
   render();
 }
 function askBan(id){ if (st.demo){ toast('دي معاينة بس'); return; } st.banConfirm = (st.banConfirm === id ? false : id); st.noteTo = null; render(); }
