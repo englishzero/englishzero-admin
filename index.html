@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>لوحة التحكم - إنجليزي من الصفر</title>
+<style>
+:root{
+  --y:#FFC61A; --y2:#FFE9A3; --bg:#08090B; --bg2:#0D0F13; --card:#12151A; --card2:#171B22;
+  --line:rgba(255,198,26,.14); --line2:rgba(255,255,255,.07);
+  --txt:#F2F3F5; --mut:#8E96A3; --ok:#37D67A; --bad:#FF5C5C;
+  --r:16px; --sh:0 10px 30px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt)}
+body{
+  font-family:"Segoe UI","Noto Kufi Arabic","Tahoma",system-ui,-apple-system,sans-serif;
+  font-size:15px;line-height:1.6;
+  background:
+    radial-gradient(1200px 500px at 80% -10%, rgba(255,198,26,.10), transparent 60%),
+    radial-gradient(900px 400px at 10% 110%, rgba(255,198,26,.05), transparent 60%),
+    var(--bg);
+  min-height:100vh;
+}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px 64px}
+button{font-family:inherit;font-size:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:inherit}
+
+/* ---------- top bar ---------- */
+.top{position:sticky;top:0;z-index:20;background:rgba(8,9,11,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1080px;margin:0 auto;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(160deg,#1B1F27,#0E1116);border:1.5px solid var(--y);color:var(--y);font-weight:800;font-size:15px;letter-spacing:.5px;flex:0 0 auto}
+.ttl{font-size:17px;font-weight:800;letter-spacing:.2px;line-height:1.2}
+.sub{font-size:11.5px;color:var(--mut);margin-top:2px}
+.spacer{flex:1}
+.chip{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line2);border-radius:999px;padding:6px 10px 6px 6px;max-width:100%}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px rgba(55,214,122,.7);flex:0 0 auto}
+.chip .em{font-size:12px;color:var(--mut);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr}
+.iconbtn{border:1px solid var(--line2);background:var(--card2);color:var(--mut);border-radius:10px;padding:7px 11px;font-size:12.5px}
+.iconbtn:hover{color:var(--txt);border-color:var(--line)}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:16px 0 4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{white-space:nowrap;border:1px solid var(--line2);background:var(--card);color:var(--mut);border-radius:12px;padding:9px 15px;font-size:13.5px;font-weight:600;transition:.16s}
+.tab:hover{color:var(--txt)}
+.tab.on{background:linear-gradient(180deg,rgba(255,198,26,.16),rgba(255,198,26,.06));border-color:rgba(255,198,26,.45);color:var(--y)}
+
+/* ---------- cards ---------- */
+.card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line2);border-radius:var(--r);box-shadow:var(--sh);margin-top:16px;overflow:hidden}
+.card-h{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line2)}
+.card-h h2{font-size:15px;margin:0;font-weight:800}
+.card-h .hint{font-size:12px;color:var(--mut)}
+.card-b{padding:18px}
+.badge{font-size:11px;font-weight:700;color:var(--y);background:rgba(255,198,26,.1);border:1px solid rgba(255,198,26,.28);border-radius:8px;padding:3px 8px}
+
+/* ---------- composer ---------- */
+textarea{width:100%;min-height:104px;resize:vertical;background:#0B0D11;border:1px solid var(--line2);border-radius:12px;color:var(--txt);padding:13px 14px;line-height:1.7;outline:none}
+textarea:focus{border-color:rgba(255,198,26,.5);box-shadow:0 0 0 3px rgba(255,198,26,.09)}
+textarea::placeholder{color:#5C6472}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.count{font-size:12px;color:var(--mut)}
+.btn{border:none;border-radius:12px;padding:11px 18px;font-weight:800;font-size:13.5px;background:var(--y);color:#141100;transition:.16s}
+.btn:hover{filter:brightness(1.06)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;border:1px solid var(--line2);color:var(--txt);font-weight:700}
+.btn.ghost:hover{border-color:var(--line)}
+.btn.danger{background:transparent;border:1px solid rgba(255,92,92,.45);color:#FF8080}
+.btn.sm{padding:8px 13px;font-size:12.5px;border-radius:10px}
+
+/* ---------- lists ---------- */
+.list{display:flex;flex-direction:column}
+.item{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;border-top:1px solid var(--line2)}
+.item:first-child{border-top:none}
+.item .body{flex:1;min-width:0}
+.item .t{font-size:13.5px;line-height:1.75;word-break:break-word;white-space:pre-wrap}
+.item .m{font-size:11.5px;color:var(--mut);margin-top:5px}
+.empty{padding:26px 18px;text-align:center;color:var(--mut);font-size:13px}
+
+/* ---------- members ---------- */
+.mem{display:flex;gap:13px;align-items:center;padding:14px 18px;border-top:1px solid var(--line2);flex-wrap:wrap}
+.mem:first-child{border-top:none}
+.av{width:44px;height:44px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-weight:800;font-size:15px;color:var(--y);background:linear-gradient(160deg,#22262F,#14171D);border:1.5px solid rgba(255,198,26,.5)}
+.mem .who{flex:1;min-width:150px}
+.mem .nm{font-size:14px;font-weight:700}
+.mem .meta{font-size:11.5px;color:var(--mut);margin-top:3px}
+.ctrls{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.tg{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:#0E1116;color:var(--mut);border-radius:10px;padding:7px 10px;font-size:12px;font-weight:700}
+.tg.on{border-color:rgba(255,198,26,.55);color:var(--y);background:rgba(255,198,26,.09)}
+.tg .i{font-size:13px;line-height:1}
+select.sel{background:#0E1116;border:1px solid var(--line2);color:var(--txt);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:600;outline:none}
+
+/* name effect previews */
+.nm{font-weight:800}
+.nm-banner{background:linear-gradient(100deg,#FFE9A3 0%,#FFC61A 22%,#FFF6D0 42%,#FFB300 62%,#FFE9A3 82%,#FFC61A 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:nmBanner 4.2s linear infinite}
+.nm-shimmer{background:linear-gradient(100deg,#E9C25A 0%,#E9C25A 42%,#FFFBE8 50%,#E9C25A 58%,#E9C25A 100%);background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:nmBanner 3.4s linear infinite}
+.nm-glow{color:#FFD24A;animation:nmGlow 3.6s ease-in-out infinite}
+@keyframes nmBanner{0%{background-position:0% 50%}100%{background-position:220% 50%}}
+@keyframes nmGlow{0%,100%{text-shadow:0 0 6px rgba(255,210,74,.35)}50%{text-shadow:0 0 14px rgba(255,210,74,.8)}}
+.fire{position:relative;display:inline-grid;place-items:center;border-radius:50%;isolation:isolate}
+.fire::before{content:'';position:absolute;inset:-4px;border-radius:50%;z-index:-1;background:conic-gradient(from 0deg,#FF3D00,#FFB300,#FF7A18,#FFD54A,#FF3D00);filter:blur(1.2px);opacity:.95;animation:fireSpin 6s linear infinite,fireFlicker 2.6s ease-in-out infinite}
+@keyframes fireSpin{to{transform:rotate(360deg)}}
+@keyframes fireFlicker{0%,100%{opacity:.85}50%{opacity:1}}
+.crown{display:inline-block;vertical-align:-2px;margin-inline-start:5px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+
+/* ---------- misc ---------- */
+.signin{max-width:430px;margin:9vh auto 0;text-align:center;padding:0 16px}
+.signin .logo{width:64px;height:64px;font-size:20px;border-radius:18px;margin:0 auto 18px}
+.signin h1{font-size:22px;margin:0 0 8px}
+.signin p{color:var(--mut);font-size:13.5px;margin:0 0 22px;line-height:1.8}
+.gbtn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1F1F1F;border:none;border-radius:12px;padding:13px 20px;font-weight:800;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.gbtn svg{width:18px;height:18px;flex:0 0 auto}
+.note{font-size:12px;color:var(--mut);margin-top:16px;line-height:1.8}
+.warn{background:rgba(255,92,92,.08);border:1px solid rgba(255,92,92,.35);color:#FFB3B3;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.7;margin-top:14px}
+.demo{background:rgba(255,198,26,.08);border:1px solid rgba(255,198,26,.3);color:var(--y2);border-radius:12px;padding:11px 14px;font-size:12.5px;margin-top:14px;line-height:1.7}
+.toast{position:fixed;inset-inline:0;bottom:22px;margin:auto;width:max-content;max-width:88vw;background:#1B1F27;border:1px solid rgba(255,198,26,.4);color:var(--txt);border-radius:12px;padding:11px 16px;font-size:13px;box-shadow:0 12px 30px rgba(0,0,0,.6);opacity:0;transform:translateY(12px);transition:.2s;pointer-events:none;z-index:60}
+.toast.on{opacity:1;transform:translateY(0)}
+.search{flex:1;min-width:170px;background:#0B0D11;border:1px solid var(--line2);border-radius:10px;color:var(--txt);padding:10px 12px;outline:none}
+.search:focus{border-color:rgba(255,198,26,.45)}
+.stat{display:flex;gap:22px;flex-wrap:wrap;padding:16px 18px}
+.stat .s .n{font-size:22px;font-weight:800;color:var(--y)}
+.stat .s .l{font-size:11.5px;color:var(--mut);margin-top:2px}
+@media (max-width:560px){
+  .chip .em{display:none}
+  .mem .who{min-width:100%}
+  .ctrls{width:100%}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script>
+/* ============================================================
+   لوحة تحكم إنجليزي من الصفر
+   كل التعديلات تتكتب في صفوف باسم حساب المالك نفسه، والسيرفر
+   بيرفض أي صف بيتكتب باسم حد تاني.
+   ============================================================ */
+const SUPA = {
+  url: 'https://bsgklcrjzmuumpzyabha.supabase.co',
+  key: 'sb_publishable_gbrdRLiDNvGmSWf0xT7lyA__YC7iVvm'
+};
+const OWNERS = ['dokdok1025@gmail.com','dokdok9130@gmail.com'];
+const M = { notice:'ezadmin:notice', fx:'ezadmin:fx', season:'ezadmin:season', cert:'ezadmin:cert' };
+const FX_LABEL = { none:'بدون تأثير', banner:'بانر مضيّء', shimmer:'لمعة معدن', glow:'توهج', liquid:'ذهب سايل',
+  neon:'نيون', shadow:'ظل متحرك', chrome:'كروم', aurora:'شفق', depth:'حفر ثلاثي الأبعاد', foil:'ورق ذهبي',
+  glass:'زجاج', ember:'جمر' };
+const FX_FRAMES = { none:'بدون إطار', fire:'نار', smoke:'دخان', ice:'تلج', neon:'نيون', gold:'ذهب', light:'برق' };
+const FX_OVER = { none:'بدون تأثير على الصورة', burst:'نار بتولّع', wings:'أجنحة', shawl:'شال خليجي',
+  foil:'ورق ذهبي', rays:'أشعة نور', sparks:'شرار', rain:'مطر ذهبي', plasma:'هالة ذهبية', hearts:'قلوب طايرة',
+  stars:'نجوم', mist:'دخان ملوّن', flare:'لمعة عدسة' };
+
+const st = {
+  sess: null, me: null, owner: false, demo: false,
+  tab: 'notice', busy: '',
+  members: [], notices: [], grants: {}, certs: [], season: null,
+  q: '', noticeText: ''
+};
+
+/* ---------- helpers ---------- */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const initials = (n) => { const p = String(n || '').trim().split(/\s+/).filter(Boolean); return p.length ? (p[0][0] + (p[1] ? p[1][0] : '')).toUpperCase() : '؟'; };
+const num = (n) => Number(n || 0).toLocaleString('en-US');
+function when(iso){
+  try{
+    const d = new Date(iso), now = new Date();
+    const mins = Math.round((now - d) / 60000);
+    if (mins < 1) return 'دلوقتي';
+    if (mins < 60) return 'من ' + mins + ' دقيقة';
+    if (d.toDateString() === now.toDateString()) return 'النهاردة ' + d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+    return d.toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'}) + ' ' + d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){ return ''; }
+}
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2600);
+}
+const IC = {
+  crown: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.2 3.2L12 5l4.8 6.2L21 8l-1.6 10.2H4.6L3 8z"/></svg>',
+  fire: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s5 4.2 5 9a5 5 0 0 1-10 0c0-2 1-3.4 2-4.4 0 1.6.8 2.4 1.6 2.4 1.2 0 1.4-2 1.4-7z"/></svg>',
+  cap: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5 12 4l9.5 4.5L12 13z"/><path d="M6 10.6V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.4"/></svg>'
+};
+const crownSvg = (s) => '<svg class="crown" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="#FFC61A" aria-hidden="true"><path d="M3 8l4.2 3.2L12 5l4.8 6.2L21 8l-1.6 10.2H4.6L3 8z"/></svg>';
+
+/* ---------- supabase ---------- */
+async function api(path, opts){
+  opts = opts || {};
+  const h = Object.assign({
+    apikey: SUPA.key,
+    Authorization: 'Bearer ' + (st.sess ? st.sess.access_token : SUPA.key),
+    'Content-Type': 'application/json'
+  }, opts.headers || {});
+  let r = await fetch(SUPA.url + path, Object.assign({}, opts, { headers: h }));
+  if (r.status === 401 && st.sess && st.sess.refresh_token && !opts._retry){
+    if (await refresh()) return api(path, Object.assign({}, opts, { _retry: true }));
+  }
+  return r;
+}
+async function refresh(){
+  try{
+    const r = await fetch(SUPA.url + '/auth/v1/token?grant_type=refresh_token', {
+      method:'POST', headers:{ apikey:SUPA.key, 'Content-Type':'application/json' },
+      body: JSON.stringify({ refresh_token: st.sess.refresh_token })
+    });
+    if (!r.ok) return false;
+    const j = await r.json();
+    if (!j.access_token) return false;
+    st.sess = { access_token:j.access_token, refresh_token:j.refresh_token || st.sess.refresh_token, expires_at:j.expires_at || 0 };
+    saveSess(); return true;
+  }catch(e){ return false; }
+}
+function saveSess(){ try{ sessionStorage.setItem('ezadmin.sess', JSON.stringify(st.sess)); }catch(e){} }
+function loadSess(){ try{ return JSON.parse(sessionStorage.getItem('ezadmin.sess') || 'null'); }catch(e){ return null; } }
+
+function signIn(){
+  const back = location.origin + location.pathname;
+  location.href = SUPA.url + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(back);
+}
+function signOut(){
+  try{ sessionStorage.removeItem('ezadmin.sess'); }catch(e){}
+  st.sess = null; st.me = null; st.owner = false; st.members = [];
+  render();
+}
+function readHash(){
+  if (!location.hash || location.hash.length < 4) return null;
+  const p = new URLSearchParams(location.hash.slice(1));
+  const a = p.get('access_token');
+  if (!a) return null;
+  const s = { access_token:a, refresh_token:p.get('refresh_token') || '', expires_at: Number(p.get('expires_at') || 0) };
+  history.replaceState(null, '', location.origin + location.pathname);
+  return s;
+}
+
+/* ---------- data ---------- */
+async function loadMe(){
+  const r = await api('/auth/v1/user');
+  if (!r.ok) return false;
+  const u = await r.json();
+  if (!u || !u.id) return false;
+  st.me = { id:u.id, email:String(u.email || '').toLowerCase(),
+            name:(u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || '' };
+  st.owner = OWNERS.indexOf(st.me.email) >= 0;
+  return true;
+}
+async function loadAll(){
+  const [pm, pn, pf, pc, ps] = await Promise.all([
+    api('/rest/v1/profiles?select=id,name,level,xp,created_at&order=xp.desc&limit=500'),
+    api('/rest/v1/posts?link_url=eq.' + M.notice + '&select=id,body,created_at&order=created_at.desc&limit=50'),
+    api('/rest/v1/posts?link_url=eq.' + M.fx + '&select=id,body,created_at&order=created_at.desc&limit=200'),
+    api('/rest/v1/posts?link_url=eq.' + M.cert + '&select=id,body,created_at&order=created_at.desc&limit=200'),
+    api('/rest/v1/posts?link_url=eq.' + M.season + '&select=id,body,created_at&order=created_at.desc&limit=1')
+  ]);
+  st.members = pm.ok ? (await pm.json()) : [];
+  st.notices = pn.ok ? (await pn.json()) : [];
+  const fxRows = pf.ok ? (await pf.json()) : [];
+  const map = {};
+  for (let i = fxRows.length - 1; i >= 0; i--){          // oldest first, newest wins
+    try{
+      const j = JSON.parse(fxRows[i].body || '{}');
+      const g = j.grants || {};
+      for (const k in g) map[k] = g[k];
+    }catch(e){}
+  }
+  st.grants = map;
+  st.certs = pc.ok ? (await pc.json()).map((r) => { try{ const j = JSON.parse(r.body || '{}'); return Object.assign(j, { id:r.id, at:r.created_at }); }catch(e){ return null; } }).filter(Boolean) : [];
+  const sRows = ps.ok ? (await ps.json()) : [];
+  st.season = sRows[0] ? (function(){ try{ return JSON.parse(sRows[0].body || '{}'); }catch(e){ return null; } })() : null;
+}
+
+/* ---------- writes ---------- */
+async function writeRow(marker, body, okMsg){
+  if (!st.owner){ toast('الحساب ده مش حساب المالك'); return false; }
+  st.busy = marker; render();
+  try{
+    const r = await api('/rest/v1/posts', {
+      method:'POST',
+      headers:{ Prefer:'return=minimal' },
+      body: JSON.stringify({ author: st.me.id, kind:'link', link_url: marker, body: body, hidden: false })
+    });
+    if (!r.ok){
+      const t = await r.text();
+      toast('مش قادر أكتب على السيرفر: ' + (r.status === 403 ? 'الصلاحية مرفوضة' : r.status));
+      console.warn('write failed', marker, r.status, t);
+      return false;
+    }
+    toast(okMsg);
+    return true;
+  }catch(e){
+    toast('النت قطع، جرّب تاني');
+    return false;
+  }finally{
+    st.busy = ''; 
+  }
+}
+
+async function sendNotice(){
+  const text = st.noticeText.trim();
+  if (text.length < 3){ toast('اكتب نص الإشعار الأول'); return; }
+  const ok = await writeRow(M.notice, text, 'الإشعار اتبعت لكل الأعضاء');
+  if (ok){ st.noticeText = ''; await loadAll(); render(); }
+}
+
+async function setGrant(uid, patch){
+  const cur = Object.assign({ name:'none', frame:null, crown:false }, st.grants[uid] || {});
+  const next = Object.assign({}, cur, patch);
+  const map = Object.assign({}, st.grants); map[uid] = next;
+  const ok = await writeRow(M.fx, JSON.stringify({ grants: map, at: new Date().toISOString() }), 'اتحفظ');
+  if (ok){ st.grants = map; render(); }
+}
+
+async function grantCert(uid, title){
+  const ok = await writeRow(M.cert, JSON.stringify({ uid: uid, title: title, at: new Date().toISOString() }), 'الشهادة اتبعتت');
+  if (ok){ await loadAll(); render(); }
+}
+
+async function newSeason(){
+  const ok = await writeRow(M.season, JSON.stringify({ starts: new Date().toISOString() }), 'الموسم الجديد بدأ');
+  if (ok){ await loadAll(); render(); }
+}
+
+/* ---------- views ---------- */
+function memberName(id){ const m = st.members.find((x) => x.id === id); return m ? (m.name || 'عضو') : 'عضو'; }
+
+function viewSignIn(){
+  return `<div class="signin">
+    <div class="logo">EZ</div>
+    <h1>لوحة التحكم</h1>
+    <p>إنجليزي من الصفر - لوحة المالك.<br>ادخل بحسابك عشان تقدر تبعت إشعارات وتدّي الأعضاء التاج والإطار والشهادات.</p>
+    <button class="gbtn" type="button" onclick="signIn()">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.6 30.2.5 24 .5 14.6.5 6.5 5.9 2.6 13.7l7.8 6.1C12.3 13.9 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.1h12.5c-.3 2.1-1.6 5.2-4.7 7.3l7.6 5.9c4.5-4.2 6.7-10.3 6.7-17.2z"/><path fill="#FBBC05" d="M10.4 28.2c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C1 16.1 0 19.9 0 23.5s1 7.4 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 47.5c6.2 0 11.5-2 15.4-5.6l-7.6-5.9c-2.1 1.4-4.8 2.4-7.8 2.4-6.4 0-11.7-4.4-13.6-10.2l-7.8 6.1C6.5 42.1 14.6 47.5 24 47.5z"/></svg>
+      الدخول بحساب جوجل
+    </button>
+    <div class="note">لو دخلت بحساب مش حساب المالك، الصفحة هتفتح للعرض بس ومش هتقدر تبعت حاجة.</div>
+    <div style="margin-top:18px"><button class="btn ghost sm" type="button" onclick="startDemo()">معاينة التصميم</button></div>
+  </div>`;
+}
+
+function viewHeader(){
+  return `<div class="top"><div class="top-in">
+    <div class="logo">EZ</div>
+    <div>
+      <div class="ttl">لوحة التحكم</div>
+      <div class="sub">إنجليزي من الصفر</div>
+    </div>
+    <div class="spacer"></div>
+    ${st.demo
+      ? '<div class="chip"><span class="dot" style="background:#FFC61A;box-shadow:0 0 8px rgba(255,198,26,.7)"></span><span class="em">معاينة</span></div><button class="iconbtn" type="button" onclick="stopDemo()">خروج</button>'
+      : `<div class="chip"><span class="dot"></span><span class="em">${esc(st.me ? st.me.email : '')}</span></div><button class="iconbtn" type="button" onclick="signOut()">خروج</button>`}
+  </div></div>`;
+}
+
+function viewTabs(){
+  const tabs = [['notice','إشعارات'],['members','الأعضاء'],['certs','الشهادات'],['season','الترتيب']];
+  return `<div class="tabs">${tabs.map(([k,l]) =>
+    `<button class="tab ${st.tab===k?'on':''}" type="button" onclick="setTab('${k}')">${l}</button>`).join('')}</div>`;
+}
+
+function viewNotice(){
+  const left = 220 - st.noticeText.length;
+  return `<div class="card">
+    <div class="card-h"><h2>إشعار لكل الأعضاء</h2><div class="spacer"></div><span class="badge">${num(st.members.length)} عضو</span></div>
+    <div class="card-b">
+      <textarea id="nt" placeholder="اكتب الإشعار هنا... مثلاً: النهاردة الساعة 9 مساءً اختبار المستوى الأول" oninput="onNoticeInput(this.value)">${esc(st.noticeText)}</textarea>
+      <div class="row between" style="margin-top:12px">
+        <div class="count">${num(left)} حرف متبقي</div>
+        <button class="btn" type="button" onclick="sendNotice()" ${(st.busy===M.notice || !st.owner || st.noticeText.trim().length < 3) ? 'disabled' : ''}>
+          ${st.busy===M.notice ? 'بيتبعت...' : 'ابعت للكل'}
+        </button>
+      </div>
+      ${st.demo ? '<div class="demo">معاينة: البيانات دي وهمية، ومفيش إشعار بيتبعت فعلاً من هنا.</div>' : ''}
+    </div>
+    <div class="card-h" style="border-top:1px solid var(--line2);border-bottom:none"><h2>اللي اتبعت</h2><div class="spacer"></div><div class="hint">آخر ${num(st.notices.length)} إشعار</div></div>
+    <div class="list">${st.notices.length ? st.notices.map((n) =>
+      `<div class="item"><div class="body"><div class="t">${esc(n.body)}</div><div class="m">${when(n.created_at)}</div></div></div>`).join('')
+      : '<div class="empty">لسه مفيش إشعارات اتبعتت</div>'}</div>
+  </div>`;
+}
+
+function memberRow(m){
+  const g = Object.assign({ name:'none', frame:null, crown:false }, st.grants[m.id] || {});
+  const nmCls = g.name && g.name !== 'none' ? ' nm-' + g.name : '';
+  return `<div class="mem">
+    <div class="av ${g.frame === 'fire' ? 'fire' : ''}">${esc(initials(m.name))}</div>
+    <div class="who">
+      <div class="nm"><span class="nm${nmCls}">${esc(m.name || 'عضو')}</span>${g.crown ? crownSvg(14) : ''}</div>
+      <div class="meta">المستوى ${num(m.level)} · ${num(m.xp)} نقطة</div>
+    </div>
+    <div class="ctrls">
+      <button class="tg ${g.crown?'on':''}" type="button" onclick="toggleCrown('${m.id}')">${IC.crown} تاج</button>
+      <select class="sel" onchange="setFrame('${m.id}', this.value)">
+        ${Object.keys(FX_FRAMES).map((k) => `<option value="${k}" ${(g.frame||'none')===k?'selected':''}>${FX_FRAMES[k]}</option>`).join('')}
+      </select>
+      <select class="sel" onchange="setEffect('${m.id}', this.value)">
+        ${Object.keys(FX_LABEL).map((k) => `<option value="${k}" ${(g.name||'none')===k?'selected':''}>${FX_LABEL[k]}</option>`).join('')}
+      </select>
+      <select class="sel" onchange="setOver('${m.id}', this.value)">
+        ${Object.keys(FX_OVER).map((k) => `<option value="${k}" ${(g.over||'none')===k?'selected':''}>${FX_OVER[k]}</option>`).join('')}
+      </select>
+      <button class="tg" type="button" onclick="askCert('${m.id}')">${IC.cap} شهادة</button>
+    </div>
+  </div>`;
+}
+
+function viewMembers(){
+  const q = st.q.trim().toLowerCase();
+  const rows = st.members.filter((m) => !q || String(m.name || '').toLowerCase().indexOf(q) >= 0);
+  return `<div class="card">
+    <div class="card-h"><h2>الأعضاء</h2><div class="spacer"></div><span class="badge">${num(st.members.length)}</span></div>
+    <div class="card-b"><div class="row"><input class="search" placeholder="دوّر بالاسم" value="${esc(st.q)}" oninput="onSearch(this.value)"><div class="hint" style="font-size:12px;color:var(--mut)">التاج والإطار وتأثير الاسم بيتحفظوا على السيرفر باسم حسابك.</div></div>
+    </div>
+    <div class="list">${rows.length ? rows.slice(0, 200).map(memberRow).join('') : '<div class="empty">مفيش عضو بالاسم ده</div>'}</div>
+  </div>`;
+}
+
+function viewCerts(){
+  const list = st.certs.slice(0, 100);
+  return `<div class="card">
+    <div class="card-h"><h2>الشهادات</h2><div class="spacer"></div><span class="badge">${num(st.certs.length)}</span></div>
+    <div class="card-b"><div class="hint" style="font-size:12.5px;color:var(--mut);line-height:1.8">اختار العضو من تاب الأعضاء واضغط "شهادة"، أو اكتب الاسم هنا.</div>
+      <div class="row" style="margin-top:12px">
+        <select class="sel" id="certm" style="min-width:180px">
+          <option value="">اختار عضو</option>
+          ${st.members.map((m) => `<option value="${m.id}">${esc(m.name || 'عضو')}</option>`).join('')}
+        </select>
+        <input class="search" id="certt" placeholder="عنوان الشهادة، مثلاً: خلّص المستوى الأول" style="min-width:200px">
+        <button class="btn sm" type="button" onclick="sendCertForm()" ${st.demo?'disabled':''}>ابعت الشهادة</button>
+      </div>
+      ${st.demo ? '<div class="demo">معاينة: مفيش شهادة بتتبعت من هنا.</div>' : ''}
+    </div>
+    <div class="list">${list.length ? list.map((c) =>
+      `<div class="item"><div class="body"><div class="t">${esc(c.title || 'شهادة')} <span style="color:var(--mut);font-size:12px">— ${esc(memberName(c.uid))}</span></div><div class="m">${when(c.at)}</div></div></div>`).join('')
+      : '<div class="empty">لسه مفيش شهادات</div>'}</div>
+  </div>`;
+}
+
+function viewSeason(){
+  const s = st.season && st.season.starts ? new Date(st.season.starts) : null;
+  return `<div class="card">
+    <div class="card-h"><h2>الترتيب</h2></div>
+    <div class="stat">
+      <div class="s"><div class="n">${s ? s.toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'}) : '—'}</div><div class="l">بداية الموسم الحالي</div></div>
+      <div class="s"><div class="n">${num(st.members.length)}</div><div class="l">عضو في الترتيب</div></div>
+      <div class="s"><div class="n">${num(st.members.reduce((a,m) => a + Number(m.level||0), 0))}</div><div class="l">مجموع المستويات المخلّصة</div></div>
+    </div>
+    <div class="card-b" style="border-top:1px solid var(--line2)">
+      <div class="hint" style="font-size:12.5px;color:var(--mut);line-height:1.8">بداية موسم جديد بتصفّر الترتيب: النقاط والمستويات بتفضل مع كل عضو، بس الترتيب بيبدأ يعد من الوقت ده.</div>
+      <div class="row" style="margin-top:12px">
+        ${st.confirmSeason
+          ? `<button class="btn danger" type="button" onclick="newSeason()" ${st.demo?'disabled':''}>متأكد، ابدأ موسم جديد</button>
+             <button class="btn ghost sm" type="button" onclick="cancelSeason()">إلغاء</button>`
+          : `<button class="btn" type="button" onclick="askSeason()" ${st.demo?'disabled':''}>ابدأ موسم جديد</button>`}
+      </div>
+      ${st.demo ? '<div class="demo">معاينة: مفيش موسم بيبدأ من هنا.</div>' : ''}
+    </div>
+  </div>`;
+}
+
+function viewDemoBanner(){
+  return st.demo ? '<div class="demo" style="margin-top:16px">انت في معاينة التصميم. كل الأرقام والأسماء وهمية، وأي زرار بيتبعت للسيرفر متقفل.</div>' : '';
+}
+
+function render(){
+  const root = $('#app');
+  if (!st.me && !st.demo){ root.innerHTML = viewSignIn(); return; }
+  const body = st.tab === 'notice' ? viewNotice() : st.tab === 'members' ? viewMembers() : st.tab === 'certs' ? viewCerts() : viewSeason();
+  const notOwner = (!st.demo && st.me && !st.owner)
+    ? '<div class="warn">الحساب اللي داخل مش حساب المالك، فالصفحة للعرض بس. سجّل خروج وادخل بحساب المالك عشان تنفّذ أي حاجة.</div>' : '';
+  root.innerHTML = `<div class="top"><div class="top-in">
+      <div class="logo">EZ</div>
+      <div><div class="ttl">لوحة التحكم</div><div class="sub">إنجليزي من الصفر</div></div>
+      <div class="spacer"></div>
+      ${st.demo
+        ? '<div class="chip"><span class="dot" style="background:#FFC61A;box-shadow:0 0 8px rgba(255,198,26,.7)"></span><span class="em">معاينة</span></div><button class="iconbtn" type="button" onclick="stopDemo()">خروج</button>'
+        : `<div class="chip"><span class="dot"></span><span class="em">${esc(st.me.email)}</span></div><button class="iconbtn" type="button" onclick="signOut()">خروج</button>`}
+    </div></div>
+    <div class="wrap">${viewTabs()}${viewDemoBanner()}${notOwner}${body}</div>`;
+}
+
+/* ---------- events ---------- */
+function setTab(k){ st.tab = k; st.confirmSeason = false; render(); }
+function onNoticeInput(v){ st.noticeText = v; const left = 220 - v.length; const el = document.querySelector('.count'); if (el) el.textContent = num(left) + ' حرف متبقي'; const b = document.querySelector('.card-b .btn'); if (b) b.disabled = !st.owner || st.demo || v.trim().length < 3 || st.busy === M.notice; }
+function onSearch(v){ st.q = v; const keep = v; render(); const el = document.querySelector('.search'); if (el){ el.value = keep; el.focus(); } }
+function toggleCrown(id){ if (st.demo){ toast('دي معاينة بس'); return; } const g = st.grants[id] || {}; setGrant(id, { crown: !g.crown }); }
+function toggleFire(id){ if (st.demo){ toast('دي معاينة بس'); return; } const g = st.grants[id] || {}; setGrant(id, { frame: g.frame === 'fire' ? null : 'fire' }); }
+function setEffect(id, name){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { name: name }); }
+function setFrame(id, f){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { frame: f === 'none' ? null : f }); }
+function setOver(id, o){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { over: o === 'none' ? null : o }); }
+function askCert(id){ st.tab = 'certs'; render(); setTimeout(() => { const s = document.getElementById('certm'); if (s) s.value = id; const t = document.getElementById('certt'); if (t) t.focus(); }, 30); }
+function sendCertForm(){
+  const uid = (document.getElementById('certm') || {}).value;
+  const title = ((document.getElementById('certt') || {}).value || '').trim();
+  if (!uid){ toast('اختار العضو الأول'); return; }
+  if (title.length < 3){ toast('اكتب عنوان الشهادة'); return; }
+  grantCert(uid, title);
+}
+function askSeason(){ st.confirmSeason = true; render(); }
+function cancelSeason(){ st.confirmSeason = false; render(); }
+
+/* ---------- demo ---------- */
+function demoData(){
+  st.demo = true;
+  st.members = [
+    { id:'d1', name:'أحمد سيد', level:5, xp:1840 },
+    { id:'d2', name:'منة الله', level:4, xp:1520 },
+    { id:'d3', name:'كريم فتحي', level:3, xp:980 },
+    { id:'d4', name:'سلمى محمود', level:2, xp:610 },
+    { id:'d5', name:'يوسف عادل', level:1, xp:240 }
+  ];
+  st.grants = { d1:{ name:'shimmer', frame:null, crown:true }, d2:{ name:'banner', frame:'fire', crown:true } };
+  st.notices = [
+    { id:'n1', body:'النهاردة الساعة 9 مساءً اختبار المستوى الأول، اللي خلّص الدرس الثامن يبدأ.', created_at:new Date(Date.now()-1000*60*42).toISOString() },
+    { id:'n2', body:'اتضافت دروس جديدة في المستوى الثاني: أدوات التعريف والتنكير.', created_at:new Date(Date.now()-1000*60*60*26).toISOString() }
+  ];
+  st.certs = [{ id:'c1', uid:'d2', title:'خلّص المستوى الثالث', at:new Date(Date.now()-1000*60*60*5).toISOString() }];
+  st.season = { starts:new Date(Date.now()-1000*60*60*24*6).toISOString() };
+  render();
+}
+function startDemo(){ demoData(); }
+function stopDemo(){ st.demo = false; st.tab = 'notice'; st.noticeText=''; render(); }
+
+/* ---------- boot ---------- */
+(async function boot(){
+  const fromHash = readHash();
+  if (fromHash){ st.sess = fromHash; saveSess(); }
+  if (!st.sess) st.sess = loadSess();
+  if (st.sess && st.sess.access_token){
+    const ok = await loadMe();
+    if (ok){ render(); await loadAll(); render(); return; }
+    st.sess = null;
+  }
+  render();
+})();
+</script>
+</body>
+</html>
