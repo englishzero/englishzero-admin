@@ -419,12 +419,29 @@ const ORN_COLOR = { crown_yellow:'#FFC61A', crown_fuchsia:'#FF4FD8', crown_viole
 /* avatars: a bare path lives in the public avatars bucket, so the plain public URL is used and nothing is signed.
    the letter stays behind the image; on a failed load we retry once (signed, for paths still in the private media bucket) before dropping it. */
 const AVA_BASE = SUPA.url + '/storage/v1/object/public/avatars/';
+/* cache-busting: the app always upserts the same path, so the stored URL never changes.
+   the version comes from storage.objects.updated_at through the avatar_versions RPC. */
+const AVAVER = {};
+function avaPublicUrl(id){ return SUPA.url + '/storage/v1/object/public/avatars/' + id + '/avatar.jpg'; }
+async function loadAvatarVersions(){
+  try{
+    const ids = (st.members || []).map(function(m){ return m.id; });
+    if (!ids.length) return;
+    const r = await api('/rest/v1/rpc/avatar_versions', { method:'POST', body: JSON.stringify({ ids: ids }) });
+    if (!r.ok){ console.warn('avatar_versions failed', r.status, await r.text()); return; }
+    const rows = await r.json();
+    (rows || []).forEach(function(x){ AVAVER[x.uid] = Number(x.ver || 0); });
+  }catch(e){}
+}
 function avaPath(v){ const s = v ? String(v) : ''; return /^(data:|https?:)/i.test(s) ? '' : s; }
-function avaUrl(v){
+function avaUrl(v, ver){
   if (!v) return '';
   const s = String(v);
-  if (/^(data:|https?:)/i.test(s)) return s;
-  return AVA_BASE + s.split('/').map(encodeURIComponent).join('/');
+  let u = /^(data:|https?:)/i.test(s) ? s : (AVA_BASE + s.split('/').map(encodeURIComponent).join('/'));
+  if (/^data:/i.test(u)) return u;
+  const n = Number(ver || 0);
+  if (n > 0) u += (u.indexOf('?') >= 0 ? '&' : '?') + 'v=' + n;
+  return u;
 }
 function avaFail(img){
   const p = img.getAttribute('data-path') || '';
@@ -436,7 +453,7 @@ function avaHtml(m, size){
   const raw = m && m.avatar_url ? String(m.avatar_url) : '';
   const base = size ? ('width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size / 3) + 'px;') : '';
   const path = avaPath(raw);
-  const src = avaUrl(raw);
+  const src = avaUrl(raw, (m && m.id) ? AVAVER[m.id] : 0);
   return '<div class="av" style="' + base + '">' +
     esc(initials(m && m.name)) +
     (src ? '<img alt="" src="' + esc(src) + '"' + (path ? ' data-path="' + esc(path) + '"' : '') +
@@ -538,6 +555,7 @@ async function loadAll(){
   ]);
   await loadReports();
   st.members = pm.ok ? (await pm.json()) : [];
+  await loadAvatarVersions();
   st.chals = pch.ok ? (await pch.json()) : [];
   st.notices = pn.ok ? (await pn.json()) : [];
   const fxRows = pf.ok ? (await pf.json()) : [];
@@ -785,15 +803,12 @@ function viewMember(){
           <div class="nm" style="font-size:20px"><span class="nm${nmCls}">${ornDot(m.ornament)}${esc(m.name || 'عضو')}</span></div>
           <div class="meta">التاج: ${esc(ORN[m.ornament || ''] || 'بدون زينة')}</div>
           <div class="meta">تأثير الاسم: ${esc(FX_LABEL[m.name_effect || 'none'] || 'بدون تأثير')}</div>
-          <div class="meta">الإطار: ${esc(FX_FRAMES[g.frame || 'none'])} · تأثير الصورة: ${esc(FX_OVER[g.over || 'none'])}</div>
+          <div class="meta">الإطار: ${esc(FX_FRAMES[g.frame || 'none'])}</div>
         </div>
       </div>
       <div class="row" style="margin-top:14px">
         <select class="sel" onchange="setFrame('${m.id}', this.value)">
           ${Object.keys(FX_FRAMES).map((k) => `<option value="${k}" ${(g.frame||'none')===k?'selected':''}>${FX_FRAMES[k]}</option>`).join('')}
-        </select>
-        <select class="sel" onchange="setOver('${m.id}', this.value)">
-          ${Object.keys(FX_OVER).map((k) => `<option value="${k}" ${(g.over||'none')===k?'selected':''}>${FX_OVER[k]}</option>`).join('')}
         </select>
         <button class="tg" type="button" onclick="askNotice('${m.id}')">إشعار</button>
         <button class="tg" type="button" onclick="askCert('${m.id}')">${IC.cap} شهادة</button>
@@ -873,7 +888,14 @@ function mountMemberExtras(root){
   const wrap = root.querySelector('.wrap'); if (!wrap || document.getElementById('mx')) return;
   const d = document.createElement('div'); d.id = 'mx';
   const lv = [1,2,3,4,5,6,7].map((n) => '<option value="' + n + '">المستوى ' + n + '</option>').join('');
-  d.innerHTML = '<div class="card"><div class="card-h"><h2>النقاط</h2><div class="spacer"></div><span class="badge">' + num(m.xp_balance||0) + ' نقطة متاحة · ' + num(m.xp) + ' إجمالي</span></div>' +
+  const photoCard = '<div class="card"><div class="card-h"><h2>صورة العضو</h2><div class="spacer"></div><span class="badge">' + (m.avatar_url ? 'فيها صورة' : 'بدون صورة') + '</span></div>' +
+    '<div class="card-b"><div class="row" style="gap:16px;align-items:center">' + avaHtml(m, 66) +
+    '<div style="flex:1;min-width:180px"><input type="file" id="avFile" accept="image/*" style="width:100%;padding:8px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg)">' +
+    '<div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="avUp" onclick="uploadAvatar(\'' + m.id + '\')">ارفع الصورة</button>' +
+    '<button class="btn sm danger" type="button" onclick="removeAvatar(\'' + m.id + '\')">شيل الصورة</button></div>' +
+    '<div class="msg" id="avMsg"></div></div></div>' +
+    '<div class="hint" style="margin-top:10px;font-size:12px">بتتحفظ على avatars/&lt;uid&gt;/avatar.jpg والرابط بيتكتب في avatar_url.</div></div></div>';
+  d.innerHTML = photoCard + '<div class="card"><div class="card-h"><h2>النقاط</h2><div class="spacer"></div><span class="badge">' + num(m.xp_balance||0) + ' نقطة متاحة · ' + num(m.xp) + ' إجمالي</span></div>' +
     '<div class="card-b"><div class="row"><input class="sel" id="xpAmt" type="number" placeholder="100 أو -50" style="max-width:150px"><input class="sel" id="xpNote" placeholder="سبب التغيير" style="flex:1;min-width:140px"><button class="btn sm" type="button" onclick="saveXp(\'' + m.id + '\')">طبّق</button></div><div class="hint" id="xpMsg" style="margin-top:8px"></div></div></div>' +
     '<div class="card"><div class="card-h"><h2>الشهادات</h2><div class="spacer"></div><span class="badge" id="certCount">…</span></div>' +
     '<div class="card-b"><div class="row"><select class="sel" id="certLevel">' + lv + '</select><button class="btn sm" type="button" onclick="grantCert(\'' + m.id + '\')">امنح شهادة</button></div><div id="certList" style="margin-top:12px"></div><div class="hint" id="certMsg" style="margin-top:8px"></div></div></div>' +
@@ -1301,6 +1323,43 @@ function onSearch(v){
   else if (st.tab === 'points') box.innerHTML = pointsListHtml();
   if (st.tab === 'posts') hydrateMedia(box);
 }
+async function uploadAvatar(id){
+  const inp = document.getElementById('avFile');
+  const f = (inp && inp.files) ? inp.files[0] : null;
+  const msg = document.getElementById('avMsg');
+  if (!f){ if (msg) msg.textContent = 'اختار صورة الأول'; return; }
+  if (!/^image\//.test(f.type || '')){ if (msg) msg.textContent = 'الملف لازم يكون صورة'; return; }
+  if (f.size > 5 * 1024 * 1024){ if (msg) msg.textContent = 'الصورة أكبر من 5 ميجا'; return; }
+  if (msg) msg.textContent = '…';
+  const btn = document.getElementById('avUp'); if (btn) btn.disabled = true;
+  try{
+    const r = await fetch(SUPA.url + '/storage/v1/object/avatars/' + id + '/avatar.jpg', { method:'POST',
+      headers:{ apikey:SUPA.key, Authorization:'Bearer ' + (st.sess ? st.sess.access_token : SUPA.key),
+                'Content-Type': f.type || 'image/jpeg', 'x-upsert':'true', 'cache-control':'60' }, body: f });
+    const t = await r.text();
+    if (!r.ok){ if (msg) msg.textContent = 'الرفع فشل: ' + t.slice(0, 140); if (btn) btn.disabled = false; return; }
+    const w = await api('/rest/v1/profiles?id=eq.' + id, { method:'PATCH', headers:{ Prefer:'return=representation' },
+      body: JSON.stringify({ avatar_url: avaPublicUrl(id) }) });
+    if (!w.ok){ if (msg) msg.textContent = 'الصورة اترفعت بس الكتابة في البروفايل فشلت: ' + (await w.text()).slice(0, 140); if (btn) btn.disabled = false; return; }
+    await loadAll(); render();
+    toast('الصورة اتحدثت');
+  }catch(e){ if (msg) msg.textContent = 'النت قطع، جرّب تاني'; if (btn) btn.disabled = false; }
+}
+async function removeAvatar(id){
+  const msg = document.getElementById('avMsg');
+  if (!confirm('هتشيل صورة العضو دي خالص؟ الملف هيتمسح من التخزين والرابط من البروفايل.')) return;
+  if (msg) msg.textContent = '…';
+  try{
+    const r = await fetch(SUPA.url + '/storage/v1/object/avatars/' + id + '/avatar.jpg', { method:'DELETE',
+      headers:{ apikey:SUPA.key, Authorization:'Bearer ' + (st.sess ? st.sess.access_token : SUPA.key) } });
+    const rt = await r.text();
+    const w = await api('/rest/v1/profiles?id=eq.' + id, { method:'PATCH', headers:{ Prefer:'return=representation' },
+      body: JSON.stringify({ avatar_url: null }) });
+    if (!w.ok){ if (msg) msg.textContent = 'مسح الملف رد ' + r.status + ' والكتابة في البروفايل فشلت'; return; }
+    await loadAll(); render();
+    toast(r.ok ? 'الصورة اتشالت' : 'البروفايل اتنضف — الملف مكانش موجود (' + r.status + ')');
+  }catch(e){ if (msg) msg.textContent = 'النت قطع، جرّب تاني'; }
+}
 async function setOrnament(id, value){
   if (st.demo){ toast('دي معاينة بس'); return; }
   try{
@@ -1316,6 +1375,7 @@ async function setOrnament(id, value){
     }
     const m = st.members.find((x) => x.id === id);
     if (m) m.ornament = value || null;
+    await setGrant(id, { ornament: value || null });
     toast(value ? 'الزينة اتحفظت' : 'اتشالت الزينة');
     render();
   }catch(e){ toast('النت قطع، جرّب تاني'); }
@@ -1341,12 +1401,6 @@ async function setEffect(id, name){
   }catch(e){ toast('النت قطع، جرّب تاني'); }
 }
 function setFrame(id, f){ if (st.demo){ toast('دي معاينة بس'); return; } setGrant(id, { frame: f === 'none' ? null : f }); }
-async function setOver(id, o){
-  if (st.demo){ toast('دي معاينة بس'); return; }
-  const val = (o === 'none' || !o) ? null : o;
-  await setOrnament(id, val);
-  await setGrant(id, { ornament: val });
-}
 function askCert(id){ st.tab = 'certs'; render(); setTimeout(() => { const s = document.getElementById('certm'); if (s) s.value = id; const t = document.getElementById('certt'); if (t) t.focus(); }, 30); }
 function sendCertForm(){
   const uid = (document.getElementById('certm') || {}).value;
