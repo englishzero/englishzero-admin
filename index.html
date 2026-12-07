@@ -290,6 +290,7 @@ const FX_LABEL = { none:'بدون تأثير', banner:'بانر مضيّء', shi
   fuchsia:'فوشيا', rose_gold:'ذهبي وردي', blossom:'زهري', pearl:'لؤلؤي', sakura:'ساكورا',
   lilac:'ليلكي', mint:'نعناعي', sunset:'غروب', candy:'كاندي', velvet:'مخمل' };
 const FX_FRAMES = { none:'بدون إطار', fire:'نار', smoke:'دخان', ice:'تلج', neon:'نيون', gold:'ذهب', light:'برق' };
+Object.assign(ORN, { wings_violet:'أجنحة بنفسجية', wings_rose:'أجنحة وردية', wings_fuchsia:'أجنحة فوشيا', wings_gold:'أجنحة ذهبية', halo_pearl:'هالة لؤلؤية', hearts_rose:'قلوب وردية', butterflies_lilac:'فراشات ليلكية', stars_gold:'نجوم ذهبية', garland_fuchsia:'إكليل فوشيا', crown_floral:'تاج مزهر', bow_rose:'فيونكة وردية', sparkles_pearl:'لمعات لؤلؤية', chain_gold:'سلسلة ذهبية', shawl_embroidered:'شال مطرز' });
 const FX_OVER = { none:'بدون تأثير على الصورة', burst:'نار بتولّع', wings:'أجنحة', shawl:'شال خليجي',
   foil:'ورق ذهبي', rays:'أشعة نور', sparks:'شرار', rain:'مطر ذهبي', plasma:'هالة ذهبية', hearts:'قلوب طايرة',
   stars:'نجوم', mist:'دخان ملوّن', flare:'لمعة عدسة' };
@@ -634,7 +635,7 @@ function memberRow(m){
     <div class="who">
       <div class="nm"><span class="nm${nmCls}">${ornDot(m.ornament)}${esc(m.name || 'عضو')}</span>${m.banned ? '<span class="badge" style="margin-inline-start:8px;border-color:rgba(255,92,92,.45);background:rgba(255,92,92,.10);color:#FF8080">موقوف</span>' : ''}</div>
       <div class="meta">المستوى ${num(m.level)} · ${num(m.xp)} نقطة</div>
-      <div class="meta">التاج: ${esc(ornName)} · تأثير الاسم: ${esc(fxName)}${ch ? ' · ' + (ch.state === 'accepted' ? 'تحدي مقبول' : 'تحدي مستني رد') : ''}</div>
+      <div class="meta">التاج: ${esc(ornName)} · تأثير الاسم: ${esc(fxName)} · الإطار: ${esc(FX_FRAMES[m.frame] || FX_FRAMES.none)}${ch ? ' · ' + (ch.state === 'accepted' ? 'تحدي مقبول' : 'تحدي مستني رد') : ''}</div>
     </div>
     <div class="ctrls"><span class="tg">الصفحة ›</span></div>
   </div>`;
@@ -988,7 +989,7 @@ function viewMembers(){
   const rows = st.members.filter((m) => !q || String(m.name || '').toLowerCase().indexOf(q) >= 0);
   return `<div class="card">
     <div class="card-h"><h2>الأعضاء</h2><div class="spacer"></div><span class="badge">${num(st.members.length)}</span></div>
-    <div class="card-b"><div class="row"><input class="search" placeholder="دوّر بالاسم" value="${esc(st.q)}" oninput="onSearch(this.value)"><div class="hint" style="font-size:12px;color:var(--mut)">دوس على أي عضو عشان تفتح صفحته: التاج وتأثير الاسم والإطار والإيقاف والتحدي والإشعار.</div></div>
+    <div class="card-b"><div class="row"><input class="search" placeholder="دوّر بالاسم" value="${esc(st.q)}" oninput="onSearch(this.value)"><div class="hint" style="font-size:12px;color:var(--mut)">دوس على أي عضو عشان تفتح صفحته: التاج وتأثير الاسم والإطار والأشكال والإيقاف والتحدي والإشعار.</div></div>
     </div>
     <div class="list">${rows.length ? rows.slice(0, 200).map(memberRow).join('') : '<div class="empty">مفيش عضو بالاسم ده</div>'}</div>
   </div>`;
