@@ -299,7 +299,7 @@ const st = {
   tab: 'notice', busy: '',
   members: [], notices: [], grants: {}, certs: [], season: null, reports: [], confirmReport: null, confirmMember: null, noteTo: null, noteText: '',
   memberId: null, banConfirm: false, banBusy: false, chals: [], chalA: '', chalB: '', chalBusy: false, chalMsg: '',
-  q: '', noticeText: '', callsRate: null
+  q: '', noticeText: '', callsRate: null, lessonPoints: null, levelPassPoints: null
 };
 
 /* ---------- helpers ---------- */
@@ -466,10 +466,12 @@ async function loadAll(){
   const sRows = ps.ok ? (await ps.json()) : [];
   st.season = sRows[0] ? (function(){ try{ return JSON.parse(sRows[0].body || '{}'); }catch(e){ return null; } })() : null;
   try{
-    const rs = await api('/rest/v1/app_settings?select=calls_points_per_hour&id=eq.1');
+    const rs = await api('/rest/v1/app_settings?select=calls_points_per_hour,lesson_points,level_pass_points&id=eq.1');
     const sj = rs.ok ? await rs.json() : [];
     st.callsRate = sj[0] ? Number(sj[0].calls_points_per_hour) : null;
-  }catch(e){ st.callsRate = null; }
+    st.lessonPoints = sj[0] ? Number(sj[0].lesson_points) : null;
+    st.levelPassPoints = sj[0] ? Number(sj[0].level_pass_points) : null;
+  }catch(e){ st.callsRate = null; st.lessonPoints = null; st.levelPassPoints = null; }
 }
 
 /* ---------- writes ---------- */
@@ -904,20 +906,30 @@ function viewReports(){
 
 function openMember(id){ st.memberId = id; st.banConfirm = false; st.noteTo = null; st.noteText = ''; st.chalMsg = ''; st.chalA = id; st.chalB = ''; render(); window.scrollTo(0, 0); }
 function closeMember(){ st.memberId = null; st.banConfirm = false; st.noteTo = null; st.noteText = ''; st.chalMsg = ''; st.chalBusy = false; render(); window.scrollTo(0, 0); }
-async function saveCallRate(){
+const POINTS_FIELDS = {
+  rate:   { col:'calls_points_per_hour', input:'callRate',  msg:'callRateMsg',  state:'callsRate',       unit:'نقطة لكل ساعة', toast:'سعر ساعة المكالمة بقى ' },
+  lesson: { col:'lesson_points',          input:'lessonPts', msg:'lessonPtsMsg', state:'lessonPoints',    unit:'نقطة لكل درس',  toast:'نقاط الدرس بقت ' },
+  level:  { col:'level_pass_points',      input:'levelPts',  msg:'levelPtsMsg',  state:'levelPassPoints', unit:'نقطة لكل مستوى', toast:'مكافأة المستوى بقت ' }
+};
+async function savePoints(kind){
+  const f = POINTS_FIELDS[kind];
+  if (!f) return;
   if (st.demo){ toast('دي معاينة بس'); return; }
-  const el = document.getElementById('callRate');
-  const msg = document.getElementById('callRateMsg');
+  const el = document.getElementById(f.input);
+  const msg = document.getElementById(f.msg);
   const v = Number((el || {}).value);
   if (!isFinite(v) || v < 0 || Math.floor(v) !== v){ if (msg) msg.textContent = 'اكتب رقم صحيح صفر أو أكبر'; return; }
   if (msg) msg.textContent = '…';
-  const r = await api('/rest/v1/app_settings?id=eq.1', { method:'PATCH', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ calls_points_per_hour: v, updated_at: new Date().toISOString() }) });
+  const body = { updated_at: new Date().toISOString() };
+  body[f.col] = v;
+  const r = await api('/rest/v1/app_settings?id=eq.1', { method:'PATCH', headers:{ Prefer:'return=representation' }, body: JSON.stringify(body) });
   const t = await r.text();
   if (!r.ok){ if (msg) msg.textContent = errText(t) || 'مش ممكن'; return; }
-  st.callsRate = v;
-  if (msg) msg.textContent = 'اتحفظ: ' + v + ' نقطة لكل ساعة';
-  toast('سعر ساعة المكالمة بقى ' + v + ' نقطة');
+  st[f.state] = v;
+  if (msg) msg.textContent = 'اتحفظ: ' + v + ' ' + f.unit;
+  toast(f.toast + v + ' نقطة');
 }
+async function saveCallRate(){ return savePoints('rate'); }
 async function toggleFreeCalls(id, val){
   if (st.demo){ toast('دي معاينة بس'); return; }
   const m = st.members.find((x) => x.id === id);
@@ -1043,7 +1055,17 @@ function viewMembers(){
       <input class="sel" id="callRate" type="number" min="0" step="1" value="${st.callsRate == null ? '' : st.callsRate}" style="max-width:140px">
       <span class="hint" style="font-size:12.5px">نقطة لكل ساعة مكالمة — المتصل هو اللي بيدفع</span>
       <button class="btn sm" type="button" onclick="saveCallRate()" ${st.demo ? 'disabled' : ''}>احفظ</button>
-    </div><div class="hint" id="callRateMsg" style="margin-top:8px"></div></div></div>`;
+    </div><div class="hint" id="callRateMsg" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:12px;border-top:1px solid var(--line2);padding-top:12px">
+      <input class="sel" id="lessonPts" type="number" min="0" step="1" value="${st.lessonPoints == null ? '' : st.lessonPoints}" style="max-width:140px">
+      <span class="hint" style="font-size:12.5px">نقاط الدرس — بتتحسب أول مرة بس يخلّص الدرس</span>
+      <button class="btn sm" type="button" onclick="savePoints('lesson')" ${st.demo ? 'disabled' : ''}>احفظ</button>
+    </div><div class="hint" id="lessonPtsMsg" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:12px;border-top:1px solid var(--line2);padding-top:12px">
+      <input class="sel" id="levelPts" type="number" min="0" step="1" value="${st.levelPassPoints == null ? '' : st.levelPassPoints}" style="max-width:140px">
+      <span class="hint" style="font-size:12.5px">مكافأة المستوى — بتتحسب مرة واحدة عند عدّي المستوى</span>
+      <button class="btn sm" type="button" onclick="savePoints('level')" ${st.demo ? 'disabled' : ''}>احفظ</button>
+    </div><div class="hint" id="levelPtsMsg" style="margin-top:8px"></div></div></div>`;
   return rateCard + `<div class="card">
     <div class="card-h"><h2>الأعضاء</h2><div class="spacer"></div><span class="badge">${num(st.members.length)}</span></div>
     <div class="card-b"><div class="row"><input class="search" placeholder="دوّر بالاسم" value="${esc(st.q)}" oninput="onSearch(this.value)"><div class="hint" style="font-size:12px;color:var(--mut)">دوس على أي عضو عشان تفتح صفحته: التاج وتأثير الاسم والإطار والأشكال والإيقاف والتحدي والإشعار.</div></div>
