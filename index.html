@@ -416,20 +416,31 @@ const ORN = { wings_violet:'أجنحة بنفسجية', wings_rose:'أجنحة �
 };
 const ORN_COLOR = { crown_yellow:'#FFC61A', crown_fuchsia:'#FF4FD8', crown_violet:'#A970FF', crown_rose:'#FF6FA5', crown_ember:'#FF6A3D', laurel_silver:'#C9D2DC', flowers_fuchsia:'#FF4FD8', flowers_violet:'#A970FF', hearts_rose:'#C22B48', stars_gold:'#F2C85E', butterfly_violet:'#A970FF', wings_violet:'#7B4FD1', wings_rose:'#C25468', wings_fuchsia:'#D93BB8', wings_gold:'#D6A03C', halo_pearl:'#EDE2D0', butterflies_lilac:'#9B79E8', garland_fuchsia:'#C21E9E', crown_floral:'#D9617A', bow_rose:'#B23A4A', sparkles_pearl:'#EADFC6', chain_gold:'#C79A44', shawl_embroidered:'#14563C' };
 /* avatar_url can be a full https url, a data: uri, or a bare path inside the public media bucket */
+/* avatars: a bare path lives in the public avatars bucket, so the plain public URL is used and nothing is signed.
+   the letter stays behind the image; on a failed load we retry once (signed, for paths still in the private media bucket) before dropping it. */
+const AVA_BASE = SUPA.url + '/storage/v1/object/public/avatars/';
+function avaPath(v){ const s = v ? String(v) : ''; return /^(data:|https?:)/i.test(s) ? '' : s; }
 function avaUrl(v){
   if (!v) return '';
   const s = String(v);
   if (/^(data:|https?:)/i.test(s)) return s;
-  return ''; // bare bucket paths are private: signedUrl() handles them
+  return AVA_BASE + s.split('/').map(encodeURIComponent).join('/');
+}
+function avaFail(img){
+  const p = img.getAttribute('data-path') || '';
+  if (!p || img.getAttribute('data-retry') === '1'){ img.remove(); return; }
+  img.setAttribute('data-retry','1');
+  signedUrl(p).then(function(u){ if (u) img.src = u; else img.remove(); }).catch(function(){ img.remove(); });
 }
 function avaHtml(m, size){
   const raw = m && m.avatar_url ? String(m.avatar_url) : '';
   const base = size ? ('width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size / 3) + 'px;') : '';
-  const direct = /^(data:|https?:)/i.test(raw) ? raw : '';
+  const path = avaPath(raw);
+  const src = avaUrl(raw);
   return '<div class="av" style="' + base + '">' +
     esc(initials(m && m.name)) +
-    (raw ? '<img alt="" ' + (direct ? 'src="' + esc(direct) + '" ' : 'data-ava="' + esc(raw) + '" ') +
-      'onload="this.classList.add(\'on\')" onerror="this.remove()" style="opacity:0">' : '') +
+    (src ? '<img alt="" src="' + esc(src) + '"' + (path ? ' data-path="' + esc(path) + '"' : '') +
+      ' onload="this.classList.add(\'on\')" onerror="avaFail(this)" style="opacity:0">' : '') +
   '</div>';
 }
 
@@ -869,8 +880,8 @@ async function loadXpCertsPosts(id){
     if (list) list.innerHTML = cs.length ? cs.map((c) => '<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line2)"><div><b>' + esc(c.serial) + '</b> <span class="hint">مستوى ' + num(c.level) + ' · ' + esc(c.kind) + '</span>' + (c.revoked ? ' <span class="badge" style="color:#FF8080">ملغاة</span>' : '') + '</div>' + (c.revoked ? '' : '<button class="btn sm ghost" type="button" onclick="revokeCert(\'' + c.serial + '\')">إلغاء</button>') + '</div>').join('') : '<div class="hint">مفيش شهادات لسه.</div>';
   }catch(e){}
   try{
-    const r2 = await api('/rest/v1/posts?select=id,body,hidden,removed,created_at,media_path&author=eq.' + id + '&order=created_at.desc&limit=50');
-    const ps = r2.ok ? await r2.json() : [];
+    const r2 = await api('/rest/v1/posts?select=id,body,hidden,removed,created_at,media_path,link_url&author=eq.' + id + '&link_url=is.null&order=created_at.desc&limit=50');
+    const ps = (r2.ok ? await r2.json() : []).filter((p) => !p.link_url && String(p.link_url || '').indexOf('ezadmin:') !== 0);
     const pc = document.getElementById('postCount'); if (pc) pc.textContent = num(ps.length) + ' بوست';
     const pl = document.getElementById('postList');
     if (pl) pl.innerHTML = ps.length ? ps.map((p) => '<div style="padding:10px 0;border-bottom:1px solid var(--line2)"><div style="font-size:14px">' + esc((p.body||'').slice(0,160) || '(بدون كلام)') + '</div>' +
