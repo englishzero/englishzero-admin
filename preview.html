@@ -280,8 +280,8 @@ body{font-size:14px;line-height:1.5;background:var(--bg)}
 .iconbtn:active{background:rgba(255,255,255,.05)}
 .wrap{max-width:760px;margin:0 auto;padding:10px 10px 96px}
 @media(min-width:900px){.wrap{padding-bottom:24px}}
-.nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:grid;grid-template-columns:repeat(6,1fr);gap:2px;background:rgba(10,11,14,.97);border-top:1px solid var(--line2);padding:5px 4px calc(5px + env(safe-area-inset-bottom))}
-.nav button{background:none;border:0;color:var(--mut);font-size:10.5px;font-weight:600;padding:7px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.15}
+.nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:grid;grid-template-columns:repeat(6,1fr);gap:2px;background:rgba(10,11,14,.97);border-top:1px solid var(--line2);padding:6px 3px calc(8px + env(safe-area-inset-bottom))}
+.nav button{background:none;border:0;color:var(--mut);font-size:9.5px;font-weight:600;padding:6px 1px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1;white-space:nowrap;overflow:hidden;letter-spacing:-.2px}
 .nav button.on{color:var(--y);background:rgba(255,198,26,.09)}
 .nav .ni{font-size:14px;line-height:1}
 @media(min-width:900px){.nav{position:sticky;top:52px;bottom:auto;grid-template-columns:repeat(6,auto);justify-content:center;gap:6px;padding:8px;border-top:0;border-bottom:1px solid var(--line2)}.nav button{flex-direction:row;gap:6px;font-size:12.5px;padding:8px 14px}}
@@ -311,7 +311,7 @@ body{font-size:14px;line-height:1.5;background:var(--bg)}
 .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;opacity:0;transition:opacity .18s ease}
 .av img.on{opacity:1}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
-.kpi{background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:10px 12px}
+.kpi{background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:9px 12px}
 .kpi b{display:block;font-size:19px;font-weight:800;letter-spacing:-.3px;font-variant-numeric:tabular-nums;line-height:1.25}
 .kpi span{font-size:11.5px;color:var(--mut)}
 .kpi.hot b{color:var(--y)}
@@ -330,6 +330,9 @@ body{font-size:14px;line-height:1.5;background:var(--bg)}
 .stat .n{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
 .stat .l{font-size:11px;color:var(--mut);margin-top:2px}
 .hint{font-size:12px;color:var(--mut);line-height:1.7}
+
+.lst .rw .btn.sm:not(.ghost){background:transparent;border:1px solid rgba(255,198,26,.34);color:var(--y);padding:5px 11px}
+.lst .rw .btn.sm:not(.ghost):active{background:rgba(255,198,26,.10)}
 
 </style>
 </head>
@@ -1473,7 +1476,7 @@ function viewSettings(){
     '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:6px">' +
       '<input class="sel" id="' + id + '" type="number" min="0" step="1" value="' + (val == null ? '' : val) + '" style="max-width:110px">' +
       '<span class="hint" style="flex:1;min-width:120px">' + unit + '</span>' +
-      '<button class="btn sm" type="button" onclick="' + onclick + '" ' + (st.demo ? 'disabled' : '') + '>احفظ</button>' +
+      '<button class="btn sm ghost" type="button" onclick="' + onclick + '" ' + (st.demo ? 'disabled' : '') + '>احفظ</button>' +
     '</div><div class="hint" id="' + msgId + '" style="margin:0 0 10px"></div>';
   return '<div class="card"><div class="card-h"><h2>إشعار لكل الأعضاء</h2><div class="spacer"></div><span class="badge">' + num((st.members || []).length) + ' عضو</span></div>' +
     '<div class="card-b">' +
