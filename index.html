@@ -290,7 +290,6 @@ const FX_LABEL = { none:'بدون تأثير', banner:'بانر مضيّء', shi
   fuchsia:'فوشيا', rose_gold:'ذهبي وردي', blossom:'زهري', pearl:'لؤلؤي', sakura:'ساكورا',
   lilac:'ليلكي', mint:'نعناعي', sunset:'غروب', candy:'كاندي', velvet:'مخمل' };
 const FX_FRAMES = { none:'بدون إطار', fire:'نار', smoke:'دخان', ice:'تلج', neon:'نيون', gold:'ذهب', light:'برق' };
-Object.assign(ORN, { wings_violet:'أجنحة بنفسجية', wings_rose:'أجنحة وردية', wings_fuchsia:'أجنحة فوشيا', wings_gold:'أجنحة ذهبية', halo_pearl:'هالة لؤلؤية', hearts_rose:'قلوب وردية', butterflies_lilac:'فراشات ليلكية', stars_gold:'نجوم ذهبية', garland_fuchsia:'إكليل فوشيا', crown_floral:'تاج مزهر', bow_rose:'فيونكة وردية', sparkles_pearl:'لمعات لؤلؤية', chain_gold:'سلسلة ذهبية', shawl_embroidered:'شال مطرز' });
 const FX_OVER = { none:'بدون تأثير على الصورة', burst:'نار بتولّع', wings:'أجنحة', shawl:'شال خليجي',
   foil:'ورق ذهبي', rays:'أشعة نور', sparks:'شرار', rain:'مطر ذهبي', plasma:'هالة ذهبية', hearts:'قلوب طايرة',
   stars:'نجوم', mist:'دخان ملوّن', flare:'لمعة عدسة' };
@@ -329,7 +328,7 @@ const IC = {
 };
 const crownSvg = (s) => '<svg class="crown" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="#FFC61A" aria-hidden="true"><path d="M3 8l4.2 3.2L12 5l4.8 6.2L21 8l-1.6 10.2H4.6L3 8z"/></svg>';
 /* ornaments: profiles.ornament, set only through the set_ornament rpc. add new values here only. */
-const ORN = {
+const ORN = { wings_violet:'أجنحة بنفسجية', wings_rose:'أجنحة وردية', wings_fuchsia:'أجنحة فوشيا', wings_gold:'أجنحة ذهبية', halo_pearl:'هالة لؤلؤية', hearts_rose:'قلوب وردية', butterflies_lilac:'فراشات ليلكية', stars_gold:'نجوم ذهبية', garland_fuchsia:'إكليل فوشيا', crown_floral:'تاج مزهر', bow_rose:'فيونكة وردية', sparkles_pearl:'لمعات لؤلؤية', chain_gold:'سلسلة ذهبية', shawl_embroidered:'شال مطرز',
   '': 'بدون زينة',
   crown_yellow: 'تاج ذهبي (للمالك فقط)',
   crown_fuchsia: 'تاج فوشيا',
