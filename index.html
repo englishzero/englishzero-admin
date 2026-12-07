@@ -280,11 +280,11 @@ body{font-size:14px;line-height:1.5;background:var(--bg)}
 .iconbtn:active{background:rgba(255,255,255,.05)}
 .wrap{max-width:760px;margin:0 auto;padding:10px 10px calc(96px + env(safe-area-inset-bottom))}
 @media(min-width:900px){.wrap{padding-bottom:24px}}
-.nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:grid;grid-template-columns:repeat(6,1fr);gap:2px;background:rgba(10,11,14,.97);border-top:1px solid var(--line2);padding:6px 3px calc(8px + env(safe-area-inset-bottom))}
-.nav button{background:none;border:0;color:var(--mut);font-size:9.5px;font-weight:600;padding:6px 1px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1;white-space:nowrap;overflow:hidden;letter-spacing:-.2px}
+.nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:grid;grid-template-columns:repeat(7,1fr);gap:2px;background:rgba(10,11,14,.97);border-top:1px solid var(--line2);padding:6px 3px calc(8px + env(safe-area-inset-bottom))}
+.nav button{background:none;border:0;color:var(--mut);font-size:9px;font-weight:600;padding:6px 1px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1;white-space:nowrap;overflow:hidden;letter-spacing:-.2px}
 .nav button.on{color:var(--y);background:rgba(255,198,26,.09)}
 .nav .ni{font-size:14px;line-height:1}
-@media(min-width:900px){.nav{position:sticky;top:52px;bottom:auto;grid-template-columns:repeat(6,auto);justify-content:center;gap:6px;padding:8px;border-top:0;border-bottom:1px solid var(--line2)}.nav button{flex-direction:row;gap:6px;font-size:12.5px;padding:8px 14px}}
+@media(min-width:900px){.nav{position:sticky;top:52px;bottom:auto;grid-template-columns:repeat(7,auto);justify-content:center;gap:6px;padding:8px;border-top:0;border-bottom:1px solid var(--line2)}.nav button{flex-direction:row;gap:6px;font-size:12.5px;padding:8px 14px}}
 .card{background:var(--card);border:1px solid var(--line2);border-radius:var(--r);margin:0 0 10px;overflow:hidden;box-shadow:none}
 .card-h{display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid var(--line2)}
 .card-h h2{font-size:13px;margin:0;font-weight:700;letter-spacing:.1px}
@@ -582,18 +582,22 @@ async function loadMe(){
   return true;
 }
 async function loadAll(){
-  const [pm, pn, pf, pc, ps, pch] = await Promise.all([
+  const [pm, pn, pf, pc, ps, pch, pcs, prl] = await Promise.all([
     api('/rest/v1/profiles?select=id,name,handle,avatar_url,level,xp,xp_balance,free_calls,ornament,name_effect,banned,created_at,is_admin&order=xp.desc&limit=500'),
     api('/rest/v1/posts?link_url=eq.' + M.notice + '&select=id,body,created_at&order=created_at.desc&limit=50'),
     api('/rest/v1/posts?link_url=eq.' + M.fx + '&select=id,body,created_at&order=created_at.desc&limit=200'),
     api('/rest/v1/certificates?select=user_id,title,serial,level,issued_at,revoked,kind&order=issued_at.desc&limit=200'),
     api('/rest/v1/posts?link_url=eq.' + M.season + '&select=id,body,created_at&order=created_at.desc&limit=1'),
-    api('/rest/v1/challenges?state=in.(pending,accepted)&select=id,sender,receiver,state,created_at&order=created_at.desc&limit=200')
+    api('/rest/v1/challenges?state=in.(pending,accepted)&select=id,sender,receiver,state,created_at&order=created_at.desc&limit=200'),
+    api('/rest/v1/challenge_settings?id=eq.1&select=question_seconds,request_expiry_seconds'),
+    api('/rest/v1/challenge_rounds_live?select=id,challenger_id,opponent_id,state,created_at,expires_at&order=created_at.desc&limit=100')
   ]);
   await loadReports();
   st.members = pm.ok ? (await pm.json()) : [];
   await loadAvatarVersions();
   st.chals = pch.ok ? (await pch.json()) : [];
+  st.chalSettings = pcs.ok ? (((await pcs.json())[0]) || null) : (st.chalSettings || null);
+  st.rounds = prl.ok ? (await prl.json()) : [];
   st.notices = pn.ok ? (await pn.json()) : [];
   const fxRows = pf.ok ? (await pf.json()) : [];
   const map = {};
@@ -1022,7 +1026,7 @@ async function grantCert(id, title){
   const ttl = String(title || '').trim();
   const msg = document.getElementById('certMsg');
   if (msg) msg.textContent = '…';
-  const r = await api('/rest/v1/rpc/issue_certificate', { method:'POST', body: JSON.stringify({ p_member:id, p_kind:'level', p_level:lvl, p_title: ttl || null }) });
+  const r = await api('/rest/v1/rpc/issue_certificate', { method:'POST', body: JSON.stringify({ p_member:id, p_kind:'admin', p_level:lvl, p_title: ttl || null }) });
   const t = await r.text();
   if (!r.ok){ if (msg) msg.textContent = errText(t) || 'مش ممكن'; return; }
   if (msg) msg.textContent = 'اتمنحت: ' + String(t).replace(/"/g, '');
@@ -1389,8 +1393,9 @@ function render(){
   else if (tab === 'posts') body = viewPosts();
   else if (tab === 'points') body = viewPoints();
   else if (tab === 'certs') body = viewCerts();
+  else if (tab === 'chals') body = viewChals();
   else body = viewSettings();
-  const titles = { overview:'نظرة عامة', members:'الأعضاء', posts:'البوستات', points:'النقاط', certs:'الشهادات', settings:'الإعدادات' };
+  const titles = { overview:'نظرة عامة', members:'الأعضاء', posts:'البوستات', points:'النقاط', certs:'الشهادات', chals:'التحديات', settings:'الإعدادات' };
   const title = st.memberId ? 'صفحة عضو' : (titles[tab] || 'لوحة التحكم');
   root.innerHTML =
     '<header class="appbar"><div class="logo">EZ</div>' +
@@ -1535,7 +1540,7 @@ async function sendCertForm(){
   if (!uid){ toast('اختار العضو الأول'); return; }
   if (msg) msg.textContent = '…';
   try{
-    const r = await api('/rest/v1/rpc/issue_certificate', { method:'POST', body: JSON.stringify({ p_member: uid, p_kind:'level', p_level: lvl, p_title: title || null }) });
+    const r = await api('/rest/v1/rpc/issue_certificate', { method:'POST', body: JSON.stringify({ p_member: uid, p_kind:'admin', p_level: lvl, p_title: title || null }) });
     const t = await r.text();
     if (!r.ok){ if (msg) msg.textContent = arErr(t); return; }
     if (msg) msg.textContent = 'اتمنحت: ' + String(t).replace(/"/g, '');
@@ -1561,6 +1566,12 @@ function demoData(){
     { id:'n2', body:'اتضافت دروس جديدة في المستوى الثاني: أدوات التعريف والتنكير.', created_at:new Date(Date.now()-1000*60*60*26).toISOString() }
   ];
   st.certs = [{ id:'c1', uid:'d2', title:'خلّص المستوى الثالث', at:new Date(Date.now()-1000*60*60*5).toISOString() }];
+  st.chalSettings = { question_seconds:30, request_expiry_seconds:40 };
+  st.rounds = [
+    { id:'r1', challenger_id:'d1', opponent_id:'d2', state:'accepted', created_at:new Date(Date.now()-1000*60*18).toISOString(), expires_at:new Date(Date.now()+1000*60*2).toISOString() },
+    { id:'r2', challenger_id:'d3', opponent_id:'d4', state:'pending', created_at:new Date(Date.now()-1000*60*5).toISOString(), expires_at:new Date(Date.now()+1000*35).toISOString() },
+    { id:'r3', challenger_id:'d5', opponent_id:'d1', state:'expired', created_at:new Date(Date.now()-1000*60*90).toISOString(), expires_at:new Date(Date.now()-1000*60*50).toISOString() }
+  ];
   st.season = { starts:new Date(Date.now()-1000*60*60*24*6).toISOString() };
   st.reports = [
     { id:'r1', target_kind:'post', target_id:'p1', reason:'spam', status:'open', created_at:new Date(Date.now()-1000*60*23).toISOString(),
@@ -1595,6 +1606,7 @@ const ICON = {
   posts:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.6h7.5L19 9v10.4a1.4 1.4 0 0 1-1.4 1.4H6a1.4 1.4 0 0 1-1.4-1.4V5A1.4 1.4 0 0 1 6 3.6Z"/><path d="M13.3 3.8v5.4h5.4"/><path d="M8 14h7M8 17.2h4.2"/></svg>',
   points:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4 20 9.2 12 20.6 4 9.2l8-5.8Z"/><path d="M4.2 9.2h15.6"/></svg>',
   certs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9.3" r="5.1"/><path d="M8.7 13.9 7.1 20.6 12 18.2l4.9 2.4-1.6-6.7"/></svg>',
+  chals:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.2 2.6 5 13.4h5.6L9.4 21.4 18.6 9.9h-5.9l.5-7.3Z"/></svg>',
   settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M12 3.4v2.3M12 18.3v2.3M4.6 12H2.3M21.7 12h-2.3M6.7 6.7 5.1 5.1M18.9 18.9l-1.6-1.6M6.7 17.3 5.1 18.9M18.9 5.1l-1.6 1.6"/></svg>'
 };
 function navBar(active){
@@ -1604,6 +1616,7 @@ function navBar(active){
     ['posts','البوستات',ICON.posts],
     ['points','النقاط',ICON.points],
     ['certs','الشهادات',ICON.certs],
+    ['chals','التحديات',ICON.chals],
     ['settings','الإعدادات',ICON.settings]
   ];
   return '<nav class="nav">' + items.map((it) =>
@@ -1752,6 +1765,57 @@ async function doDeleteMember(id, m){
   } finally { st.busy = ''; render(); }
 }
 function togglePoints(id){ st.pointsFor = st.pointsFor === id ? null : id; render(); }
+/* ---------- التحديات ---------- */
+function chalStateLabel(s){
+  const m = { pending:'مستني رد', accepted:'شغّال', declined:'اترفض', expired:'انتهى وقته', completed:'خلص' };
+  return m[s] || s || '—';
+}
+function viewChals(){
+  const cs = st.chalSettings || { question_seconds:30, request_expiry_seconds:40 };
+  const rows = (st.rounds || []);
+  const openN = rows.filter((r) => r.state === 'pending' || r.state === 'accepted').length;
+  const nm = (id) => memberName(id) || 'عضو';
+  const chip = (s) => {
+    const col = s === 'accepted' ? 'color:#7BE3A3;border-color:rgba(90,220,140,.35)'
+      : (s === 'pending' ? 'color:#FFC61A;border-color:rgba(255,198,26,.4)' : 'color:var(--mut)');
+    return '<span class="badge" style="' + col + '">' + esc(chalStateLabel(s)) + '</span>';
+  };
+  const field = (id, val, unit) =>
+    '<div style="margin-bottom:14px">' +
+      '<input class="sel" id="' + id + '" type="number" min="0" step="1" value="' + (val == null ? '' : val) + '" style="max-width:120px">' +
+      '<div class="hint" style="margin-top:6px">' + unit + '</div>' +
+    '</div>';
+  return '<div class="card"><div class="card-h"><h2>وقت التحدي</h2><div class="spacer"></div><span class="badge">' + num(openN) + ' شغّال</span></div>' +
+    '<div class="card-b">' +
+      field('csQ', cs.question_seconds, 'ثواني السؤال الواحد — السيرفر بيرفض أي إجابة بعد الوقت ده') +
+      field('csE', cs.request_expiry_seconds, 'ثواني الرد على طلب التحدي قبل ما يبقى منتهي وقته') +
+      '<button class="btn sm" type="button" onclick="saveChalSettings()" ' + (st.demo ? 'disabled' : '') + '>احفظ الوقت</button>' +
+      '<div class="hint" id="csMsg" style="margin-top:8px"></div>' +
+      '<div class="hint" style="margin-top:8px;font-size:12px">التغيير بيسري من لحظة الحفظ على أي تحدي جديد.</div>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-h"><h2>التحديات</h2><div class="spacer"></div><span class="hint">آخر ' + num(rows.length) + '</span></div>' +
+    (rows.length ? '<div class="lst" style="border:0;border-radius:0">' + rows.map((r) =>
+      '<div class="rw" style="cursor:default">' +
+        '<div class="t"><div class="nmline"><b>' + esc(nm(r.challenger_id)) + '</b> <span class="hint">ضد</span> <b>' + esc(nm(r.opponent_id)) + '</b> ' + chip(r.state) + '</div>' +
+        '<small>' + when(r.created_at) + (r.expires_at && (r.state === 'pending' || r.state === 'accepted') ? ' · بينتهي ' + when(r.expires_at) : '') + '</small></div>' +
+      '</div>').join('') + '</div>'
+      : '<div class="empty"><b>لسه مفيش تحديات</b>أول ما حد يبعت تحدي من التطبيق هيظهر هنا.</div>') +
+    '</div>';
+}
+async function saveChalSettings(){
+  const q = document.getElementById('csQ'), e = document.getElementById('csE'), msg = document.getElementById('csMsg');
+  const qv = Number(q && q.value), ev = Number(e && e.value);
+  if (!(qv >= 5 && qv <= 300)){ if (msg) msg.textContent = 'ثواني السؤال لازم تكون من 5 لـ 300'; return; }
+  if (!(ev >= 10 && ev <= 3600)){ if (msg) msg.textContent = 'مدة الطلب لازم تكون من 10 لـ 3600 ثانية'; return; }
+  if (msg) msg.textContent = '…';
+  try{
+    const r = await api('/rest/v1/rpc/admin_set_challenge_settings', { method:'POST', body: JSON.stringify({ p_question_seconds: qv, p_request_expiry_seconds: ev }) });
+    if (!r.ok){ if (msg) msg.textContent = 'السيرفر رفض: ' + (await r.text()).slice(0, 160); return; }
+    if (msg) msg.textContent = 'اتحفظ';
+    await loadAll(); render();
+    toast('وقت التحدي اتحدث');
+  }catch(err){ if (msg) msg.textContent = 'النت قطع، جرّب تاني'; }
+}
 function viewSettings(){
   const left = 200 - (st.noticeText || '').length;
   const s = st.season && st.season.starts ? new Date(st.season.starts) : null;
