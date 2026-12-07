@@ -625,16 +625,25 @@ async function loadAll(){
 }
 
 /* ---------- writes ---------- */
-async function writeRow(marker, body, okMsg){
+const WRITEQ = {};   // one write at a time per marker: two taps can never make two rows
+function writeRow(marker, body, okMsg){
+  const prev = WRITEQ[marker] || Promise.resolve();
+  const run = () => doWriteRow(marker, body, okMsg);
+  const p = prev.then(run, run);
+  WRITEQ[marker] = p.then(() => {}, () => {});
+  return p;
+}
+async function doWriteRow(marker, body, okMsg){
   if (!st.owner){ toast('الحساب ده مش حساب المالك'); return false; }
   st.busy = marker; render();
   try{
     // one marker row per kind: update it in place, and only insert when it does not exist yet
-    const up = await api('/rest/v1/posts?link_url=eq.' + encodeURIComponent(marker) + '&select=id', {
+    const patch = () => api('/rest/v1/posts?link_url=eq.' + encodeURIComponent(marker) + '&select=id', {
       method:'PATCH',
       headers:{ Prefer:'return=representation' },
       body: JSON.stringify({ body: body })
     });
+    const up = await patch();
     if (up.ok){
       const rows = await up.json().catch(() => []);
       if (Array.isArray(rows) && rows.length){ toast(okMsg); return true; }
@@ -644,6 +653,14 @@ async function writeRow(marker, body, okMsg){
       headers:{ Prefer:'return=minimal' },
       body: JSON.stringify({ author: st.me.id, kind:'link', link_url: marker, body: body, hidden: false })
     });
+    if (r.status === 409){
+      // the server keeps exactly one row per marker, so the row is already there: write it again
+      const up2 = await patch();
+      const rows2 = up2.ok ? await up2.json().catch(() => []) : [];
+      if (Array.isArray(rows2) && rows2.length){ toast(okMsg); return true; }
+      toast('الصف موجود بس مش قادر أعدله');
+      return false;
+    }
     if (!r.ok){
       const t = await r.text();
       toast('مش قادر أكتب على السيرفر: ' + (r.status === 403 ? 'الصلاحية مرفوضة' : r.status));
@@ -656,7 +673,8 @@ async function writeRow(marker, body, okMsg){
     toast('النت قطع، جرّب تاني');
     return false;
   }finally{
-    st.busy = ''; 
+    st.busy = '';
+    render();
   }
 }
 
