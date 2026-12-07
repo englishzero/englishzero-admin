@@ -278,6 +278,7 @@ const st = {
   sess: null, me: null, owner: false, demo: false,
   tab: 'notice', busy: '',
   members: [], notices: [], grants: {}, certs: [], season: null, reports: [], confirmReport: null, confirmMember: null, noteTo: null, noteText: '',
+  memberId: null, banConfirm: false, banBusy: false, chals: [], chalA: '', chalB: '', chalBusy: false, chalMsg: '',
   q: '', noticeText: ''
 };
 
@@ -406,15 +407,17 @@ async function loadMe(){
   return true;
 }
 async function loadAll(){
-  const [pm, pn, pf, pc, ps] = await Promise.all([
-    api('/rest/v1/profiles?select=id,name,level,xp,ornament,name_effect,created_at&order=xp.desc&limit=500'),
+  const [pm, pn, pf, pc, ps, pch] = await Promise.all([
+    api('/rest/v1/profiles?select=id,name,level,xp,ornament,name_effect,banned,created_at&order=xp.desc&limit=500'),
     api('/rest/v1/posts?link_url=eq.' + M.notice + '&select=id,body,created_at&order=created_at.desc&limit=50'),
     api('/rest/v1/posts?link_url=eq.' + M.fx + '&select=id,body,created_at&order=created_at.desc&limit=200'),
     api('/rest/v1/posts?link_url=eq.' + M.cert + '&select=id,body,created_at&order=created_at.desc&limit=200'),
-    api('/rest/v1/posts?link_url=eq.' + M.season + '&select=id,body,created_at&order=created_at.desc&limit=1')
+    api('/rest/v1/posts?link_url=eq.' + M.season + '&select=id,body,created_at&order=created_at.desc&limit=1'),
+    api('/rest/v1/challenges?state=in.(pending,accepted)&select=id,sender,receiver,state,created_at&order=created_at.desc&limit=200')
   ]);
   await loadReports();
   st.members = pm.ok ? (await pm.json()) : [];
+  st.chals = pch.ok ? (await pch.json()) : [];
   st.notices = pn.ok ? (await pn.json()) : [];
   const fxRows = pf.ok ? (await pf.json()) : [];
   const map = {};
@@ -589,38 +592,79 @@ function viewNotice(){
 }
 
 function memberRow(m){
-  const g = Object.assign({ name:'none', frame:null, crown:false }, st.grants[m.id] || {});
-  const nmCls = m.name_effect ? ' nm-' + m.name_effect : '';
   const ornName = ORN[m.ornament || ''] || 'بدون زينة';
   const fxName = FX_LABEL[m.name_effect || 'none'] || 'بدون تأثير';
-  return `<div class="mem">
-    <div class="av ${g.frame === 'fire' ? 'fire' : ''}">${esc(initials(m.name))}</div>
+  const nmCls = m.name_effect ? ' nm-' + m.name_effect : '';
+  const ch = (st.chals || []).find((c) => c.sender === m.id || c.receiver === m.id);
+  return `<div class="mem" onclick="openMember('${m.id}')" style="cursor:pointer">
+    <div class="av">${esc(initials(m.name))}</div>
     <div class="who">
-      <div class="nm"><span class="nm${nmCls}">${ornDot(m.ornament)}${esc(m.name || 'عضو')}</span></div>
+      <div class="nm"><span class="nm${nmCls}">${ornDot(m.ornament)}${esc(m.name || 'عضو')}</span>${m.banned ? '<span class="badge" style="margin-inline-start:8px;border-color:rgba(255,92,92,.45);background:rgba(255,92,92,.10);color:#FF8080">موقوف</span>' : ''}</div>
       <div class="meta">المستوى ${num(m.level)} · ${num(m.xp)} نقطة</div>
-      <div class="meta">التاج: ${esc(ornName)} · تأثير الاسم: ${esc(fxName)}</div>
+      <div class="meta">التاج: ${esc(ornName)} · تأثير الاسم: ${esc(fxName)}${ch ? ' · ' + (ch.state === 'accepted' ? 'تحدي مقبول' : 'تحدي مستني رد') : ''}</div>
     </div>
-    <div class="ctrls">
-      <select class="sel" onchange="setFrame('${m.id}', this.value)">
-        ${Object.keys(FX_FRAMES).map((k) => `<option value="${k}" ${(g.frame||'none')===k?'selected':''}>${FX_FRAMES[k]}</option>`).join('')}
-      </select>
-      <select class="sel" onchange="setOver('${m.id}', this.value)">
-        ${Object.keys(FX_OVER).map((k) => `<option value="${k}" ${(g.over||'none')===k?'selected':''}>${FX_OVER[k]}</option>`).join('')}
-      </select>
-      <button class="tg" type="button" onclick="askNotice('${m.id}')">إشعار</button>
-      <button class="tg" type="button" onclick="askCert('${m.id}')">${IC.cap} شهادة</button>
+    <div class="ctrls"><span class="tg">الصفحة ›</span></div>
+  </div>`;
+}
+
+function viewMember(){
+  const m = st.members.find((x) => x.id === st.memberId);
+  if (!m) return `<div class="card"><div class="card-b"><div class="row"><button class="btn sm ghost" type="button" onclick="closeMember()">→ رجوع</button><div class="hint">العضو ده مش في القائمة.</div></div></div></div>`;
+  const g = Object.assign({ name:'none', frame:null, crown:false }, st.grants[m.id] || {});
+  const nmCls = m.name_effect ? ' nm-' + m.name_effect : '';
+  const ch = (st.chals || []).find((c) => c.sender === m.id || c.receiver === m.id);
+  const chOther = ch ? st.members.find((x) => x.id === (ch.sender === m.id ? ch.receiver : ch.sender)) : null;
+  const others = st.members.filter((x) => x.id !== m.id);
+  const selA = st.chalA || m.id;
+  const optA = st.members.map((x) => `<option value="${x.id}" ${selA === x.id ? 'selected' : ''}>${esc(x.name || 'عضو')}</option>`).join('');
+  const optB = others.map((x) => `<option value="${x.id}" ${st.chalB === x.id ? 'selected' : ''}>${esc(x.name || 'عضو')}</option>`).join('');
+  return `<div class="row" style="margin-top:16px"><button class="btn sm ghost" type="button" onclick="closeMember()">→ رجوع للأعضاء</button></div>
+  <div class="card">
+    <div class="card-h"><h2>${esc(m.name || 'عضو')}</h2><div class="spacer"></div>
+      ${m.banned ? '<span class="badge" style="border-color:rgba(255,92,92,.45);background:rgba(255,92,92,.10);color:#FF8080">موقوف</span>' : '<span class="badge">نشط</span>'}
+      <span class="badge">المستوى ${num(m.level)} · ${num(m.xp)} نقطة</span>
     </div>
-    ${st.noteTo === m.id ? `<div class="notec">
-      <textarea id="nto" placeholder="إشعار للعضو ${esc(m.name || '')} — 200 حرف كحد أقصى" oninput="onNoteInput(this.value)">${esc(st.noteText)}</textarea>
-      <div class="row between" style="margin-top:10px">
-        <div class="count">${num(200 - st.noteText.length)} حرف متبقي</div>
-        <div class="row">
-          <button class="btn sm ghost" type="button" onclick="cancelNotice()">إلغاء</button>
-          <button class="btn sm" id="noteb" type="button" onclick="sendNoticeTo('${m.id}')" ${(st.busy === 'notice-one' || st.noteText.trim().length < 3) ? 'disabled' : ''}>${st.busy === 'notice-one' ? 'بيتبعت...' : 'ابعت للعضو'}</button>
+    <div class="card-b">
+      <div class="row" style="gap:16px;align-items:center">
+        <div class="av" style="width:66px;height:66px;font-size:21px">${esc(initials(m.name))}</div>
+        <div style="flex:1;min-width:180px">
+          <div class="nm" style="font-size:20px"><span class="nm${nmCls}">${ornDot(m.ornament)}${esc(m.name || 'عضو')}</span></div>
+          <div class="meta">التاج: ${esc(ORN[m.ornament || ''] || 'بدون زينة')}</div>
+          <div class="meta">تأثير الاسم: ${esc(FX_LABEL[m.name_effect || 'none'] || 'بدون تأثير')}</div>
+          <div class="meta">الإطار: ${esc(FX_FRAMES[g.frame || 'none'])} · تأثير الصورة: ${esc(FX_OVER[g.over || 'none'])}</div>
         </div>
       </div>
-    </div>` : ''}
-    <div class="memwrap">
+      <div class="row" style="margin-top:14px">
+        <select class="sel" onchange="setFrame('${m.id}', this.value)">
+          ${Object.keys(FX_FRAMES).map((k) => `<option value="${k}" ${(g.frame||'none')===k?'selected':''}>${FX_FRAMES[k]}</option>`).join('')}
+        </select>
+        <select class="sel" onchange="setOver('${m.id}', this.value)">
+          ${Object.keys(FX_OVER).map((k) => `<option value="${k}" ${(g.over||'none')===k?'selected':''}>${FX_OVER[k]}</option>`).join('')}
+        </select>
+        <button class="tg" type="button" onclick="askNotice('${m.id}')">إشعار</button>
+        <button class="tg" type="button" onclick="askCert('${m.id}')">${IC.cap} شهادة</button>
+        <button class="tg ${m.banned ? 'on' : ''}" type="button" onclick="askBan('${m.id}')">${m.banned ? 'فك الإيقاف' : 'إيقاف العضو'}</button>
+        <button class="tg" type="button" onclick="askMemberRemove('${m.id}')">شيل بوستاته</button>
+      </div>
+      ${st.banConfirm === m.id ? `<div class="notec">
+        <div class="hint" style="font-size:12.5px;color:var(--mut);line-height:1.8">${m.banned ? 'فك الإيقاف بيرجّع له الكتابة والتعليق واللايكات وطلبات الصداقة والرسايل والتحديات.' : 'الإيقاف بيقفل الكتابة والتعليق واللايكات وطلبات الصداقة والرسايل والتحديات. مش هيقدر يفك الإيقاف بنفسه، والحساب بيفضل يفتح ويقرأ.'}</div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sm danger" type="button" onclick="doBan('${m.id}', ${m.banned ? 'false' : 'true'})" ${st.banBusy ? 'disabled' : ''}>${st.banBusy ? '...' : (m.banned ? 'متأكد، فك الإيقاف' : 'متأكد، أوقف العضو')}</button>
+          <button class="btn sm ghost" type="button" onclick="cancelBan()">إلغاء</button>
+        </div>
+      </div>` : ''}
+      ${st.noteTo === m.id ? `<div class="notec">
+        <textarea id="nto" placeholder="إشعار للعضو ${esc(m.name || '')} — 200 حرف كحد أقصى" oninput="onNoteInput(this.value)">${esc(st.noteText)}</textarea>
+        <div class="row between" style="margin-top:10px">
+          <div class="count">${num(200 - st.noteText.length)} حرف متبقي</div>
+          <div class="row">
+            <button class="btn sm ghost" type="button" onclick="cancelNotice()">إلغاء</button>
+            <button class="btn sm" id="noteb" type="button" onclick="sendNoticeTo('${m.id}')" ${(st.busy === 'notice-one' || st.noteText.trim().length < 3) ? 'disabled' : ''}>${st.busy === 'notice-one' ? 'بيتبعت...' : 'ابعت للعضو'}</button>
+          </div>
+        </div>
+      </div>` : ''}
+    </div>
+    <div class="memwrap" style="padding:0 18px 18px">
       <div class="pick">
         <div class="pick-h">التاج — اختار الصورة اللي العضو بياخدها</div>
         <div class="pickgrid">${Object.keys(ORN).map((k) => ornCell(m, k)).join('')}</div>
@@ -629,6 +673,23 @@ function memberRow(m){
         <div class="pick-h">تأثير الاسم</div>
         <div class="pickgrid">${Object.keys(FX_LABEL).map((k) => fxCell(m, k)).join('')}</div>
       </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>تحدي</h2><div class="spacer"></div><span class="badge">${ch ? (ch.state === 'accepted' ? 'تحدي مقبول' : 'تحدي مستني رد') : 'مفيش تحدي'}</span></div>
+    <div class="card-b">
+      ${ch ? `<div class="row between">
+          <div class="hint" style="font-size:13px">${esc(m.name || 'عضو')} ${ch.sender === m.id ? 'بعت تحدي لـ' : 'مستلم تحدي من'} ${esc((chOther && chOther.name) || 'عضو')} — ${ch.state === 'accepted' ? 'مقبول' : 'مستني الرد'}</div>
+          <button class="btn sm danger" type="button" onclick="cancelChallenge('${m.id}')" ${st.chalBusy ? 'disabled' : ''}>${st.chalBusy ? '...' : 'إلغاء التحدي'}</button>
+        </div>`
+      : `<div class="row">
+          <select class="sel" onchange="st.chalA = this.value">${optA}</select>
+          <span class="hint">يتحدى</span>
+          <select class="sel" onchange="st.chalB = this.value"><option value="">اختار عضو</option>${optB}</select>
+          <button class="btn sm" type="button" onclick="sendChallenge()" ${st.chalBusy ? 'disabled' : ''}>${st.chalBusy ? 'بيتبعت...' : 'ابعت التحدي'}</button>
+        </div>`}
+      ${st.chalMsg ? `<div class="hint" style="margin-top:10px;color:${st.chalMsg.ok ? '#37D67A' : '#FF8080'}">${esc(st.chalMsg.text)}</div>` : ''}
+      <div class="hint" style="font-size:12px;color:var(--mut);margin-top:10px">الطرفين بيوصلهم إشعار في التطبيق. لو أي واحد فيهم عنده تحدي معلّق أو مقبول، الإرسال بيترفض.</div>
     </div>
   </div>`;
 }
@@ -697,6 +758,71 @@ function viewReports(){
   </div>`;
 }
 
+function openMember(id){ st.memberId = id; st.banConfirm = false; st.noteTo = null; st.noteText = ''; st.chalMsg = ''; st.chalA = id; st.chalB = ''; render(); window.scrollTo(0, 0); }
+function closeMember(){ st.memberId = null; st.banConfirm = false; st.noteTo = null; st.noteText = ''; st.chalMsg = ''; st.chalBusy = false; render(); window.scrollTo(0, 0); }
+function askBan(id){ if (st.demo){ toast('دي معاينة بس'); return; } st.banConfirm = (st.banConfirm === id ? false : id); st.noteTo = null; render(); }
+function cancelBan(){ st.banConfirm = false; render(); }
+
+async function doBan(id, ban){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  st.banBusy = true; render();
+  try{
+    const r = await api('/rest/v1/rpc/admin_ban', { method:'POST', body: JSON.stringify({ target:id, ban: !!ban }) });
+    if (!r.ok){
+      const t = await r.text();
+      let msg = 'مش قادر أغيّر حالة العضو';
+      if (/حساب مالك/.test(t)) msg = 'مش ممكن توقف حساب مالك';
+      else if (/admin only/i.test(t)) msg = 'الحساب ده مش حساب مالك';
+      toast(msg); console.warn('admin_ban', r.status, t);
+      return;
+    }
+    await r.json().catch(() => null);
+    st.banConfirm = false;
+    toast(ban ? 'العضو اتوقف' : 'الإيقاف اتفك');
+    await loadAll();
+  }catch(e){ toast('النت قطع، جرّب تاني'); }
+  finally{ st.banBusy = false; render(); }
+}
+
+function chalErr(t){
+  if (/CH001|تحدي شغال بالفعل/.test(t)) return 'واحد من الطرفين عنده تحدي شغال بالفعل';
+  if (/CH002|نفسه/.test(t)) return 'مش ممكن حد يتحدى نفسه';
+  if (/CH003|مفيش عضو/.test(t)) return 'مفيش عضو بالمعرّف ده';
+  if (/CH004|حاظر/.test(t)) return 'فيه حظر بين العضوين';
+  if (/admin only/i.test(t)) return 'الحساب ده مش حساب مالك';
+  return 'مش قادر أبعت التحدي';
+}
+
+async function sendChallenge(){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  const a = st.chalA || st.memberId, b = st.chalB;
+  if (!a || !b){ st.chalMsg = { ok:false, text:'اختار العضوين الأول' }; render(); return; }
+  st.chalBusy = true; st.chalMsg = ''; render();
+  try{
+    const r = await api('/rest/v1/rpc/admin_send_challenge', { method:'POST', body: JSON.stringify({ sender:a, receiver:b }) });
+    if (!r.ok){
+      const t = await r.text();
+      st.chalMsg = { ok:false, text: chalErr(t) }; console.warn('admin_send_challenge', r.status, t);
+    } else {
+      st.chalMsg = { ok:true, text:'التحدي اتبعت، والطرفين وصلهم إشعار في التطبيق' };
+      st.chalB = '';
+      await loadAll();
+    }
+  }catch(e){ st.chalMsg = { ok:false, text:'النت قطع، جرّب تاني' }; }
+  finally{ st.chalBusy = false; render(); }
+}
+
+async function cancelChallenge(id){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  st.chalBusy = true; render();
+  try{
+    const r = await api('/rest/v1/rpc/admin_cancel_challenge', { method:'POST', body: JSON.stringify({ target:id }) });
+    if (!r.ok){ const t = await r.text(); st.chalMsg = { ok:false, text: chalErr(t) }; console.warn('admin_cancel_challenge', r.status, t); }
+    else { st.chalMsg = { ok:true, text:'التحدي اتلغى' }; await loadAll(); }
+  }catch(e){ st.chalMsg = { ok:false, text:'النت قطع، جرّب تاني' }; }
+  finally{ st.chalBusy = false; render(); }
+}
+
 function askReportRemove(id){ if (st.demo){ toast('دي معاينة بس'); return; } st.confirmReport = id; st.confirmMember = null; render(); }
 function askMemberRemove(id){ if (st.demo){ toast('دي معاينة بس'); return; } st.confirmMember = id; st.confirmReport = null; render(); }
 function cancelReport(){ st.confirmReport = null; st.confirmMember = null; render(); }
@@ -726,7 +852,7 @@ function viewMembers(){
   const rows = st.members.filter((m) => !q || String(m.name || '').toLowerCase().indexOf(q) >= 0);
   return `<div class="card">
     <div class="card-h"><h2>الأعضاء</h2><div class="spacer"></div><span class="badge">${num(st.members.length)}</span></div>
-    <div class="card-b"><div class="row"><input class="search" placeholder="دوّر بالاسم" value="${esc(st.q)}" oninput="onSearch(this.value)"><div class="hint" style="font-size:12px;color:var(--mut)">التاج وتأثير الاسم بيتحفظوا على بروفايل العضو نفسه، والإطار على السيرفر باسم حسابك.</div></div>
+    <div class="card-b"><div class="row"><input class="search" placeholder="دوّر بالاسم" value="${esc(st.q)}" oninput="onSearch(this.value)"><div class="hint" style="font-size:12px;color:var(--mut)">دوس على أي عضو عشان تفتح صفحته: التاج وتأثير الاسم والإطار والإيقاف والتحدي والإشعار.</div></div>
     </div>
     <div class="list">${rows.length ? rows.slice(0, 200).map(memberRow).join('') : '<div class="empty">مفيش عضو بالاسم ده</div>'}</div>
   </div>`;
@@ -782,7 +908,7 @@ function viewDemoBanner(){
 function render(){
   const root = $('#app');
   if (!st.me && !st.demo){ root.innerHTML = viewSignIn(); return; }
-  const body = st.tab === 'notice' ? viewNotice() : st.tab === 'reports' ? viewReports() : st.tab === 'members' ? viewMembers() : st.tab === 'certs' ? viewCerts() : viewSeason();
+  const body = st.memberId ? viewMember() : st.tab === 'notice' ? viewNotice() : st.tab === 'reports' ? viewReports() : st.tab === 'members' ? viewMembers() : st.tab === 'certs' ? viewCerts() : viewSeason();
   const notOwner = (!st.demo && st.me && !st.owner)
     ? '<div class="warn">الحساب اللي داخل مش حساب المالك، فالصفحة للعرض بس. سجّل خروج وادخل بحساب المالك عشان تنفّذ أي حاجة.</div>' : '';
   root.innerHTML = `<div class="top"><div class="top-in">
@@ -797,7 +923,7 @@ function render(){
 }
 
 /* ---------- events ---------- */
-function setTab(k){ st.tab = k; st.confirmSeason = false; st.noteTo = null; st.noteText = ''; render(); }
+function setTab(k){ st.tab = k; st.confirmSeason = false; st.noteTo = null; st.noteText = ''; st.memberId = null; st.banConfirm = false; st.chalMsg = ''; render(); }
 function onNoticeInput(v){ st.noticeText = v; const left = 200 - v.length; const el = document.querySelector('.count'); if (el) el.textContent = num(left) + ' حرف متبقي'; const b = document.querySelector('.card-b .btn'); if (b) b.disabled = !st.owner || st.demo || v.trim().length < 3 || st.busy === M.notice; }
 function onSearch(v){ st.q = v; const keep = v; render(); const el = document.querySelector('.search'); if (el){ el.value = keep; el.focus(); } }
 async function setOrnament(id, value){
