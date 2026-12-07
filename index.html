@@ -330,7 +330,7 @@ const crownSvg = (s) => '<svg class="crown" width="'+s+'" height="'+s+'" viewBox
 /* ornaments: profiles.ornament, set only through the set_ornament rpc. add new values here only. */
 const ORN = { wings_violet:'أجنحة بنفسجية', wings_rose:'أجنحة وردية', wings_fuchsia:'أجنحة فوشيا', wings_gold:'أجنحة ذهبية', halo_pearl:'هالة لؤلؤية', hearts_rose:'قلوب وردية', butterflies_lilac:'فراشات ليلكية', stars_gold:'نجوم ذهبية', garland_fuchsia:'إكليل فوشيا', crown_floral:'تاج مزهر', bow_rose:'فيونكة وردية', sparkles_pearl:'لمعات لؤلؤية', chain_gold:'سلسلة ذهبية', shawl_embroidered:'شال مطرز',
   '': 'بدون زينة',
-  crown_yellow: 'تاج ذهبي (للمالك فقط)',
+  crown_yellow: 'تاج ذهبي',
   crown_fuchsia: 'تاج فوشيا',
   crown_violet: 'تاج بنفسجي',
   crown_rose: 'تاج وردي',
@@ -364,7 +364,7 @@ function ornCell(m, k){
   const on = (m.ornament || '') === k;
   const src = ORN_SRC[k] || '';
   const col = ORN_COLOR[k] || '#FFC61A';
-  const disc = src ? '' : ' style="background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.45),' + col + ' 72%);box-shadow:0 0 10px ' + col + '55"';
+  const disc = (src || !k) ? '' : ' style="background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.45),' + col + ' 72%);box-shadow:0 0 10px ' + col + '55"';
   return '<button type="button" class="pcell' + (on ? ' on' : '') + '" onclick="setOrnament(\'' + m.id + '\',\'' + k + '\')" title="' + esc(ORN[k] || '') + '">'
     + '<span class="ornprev"><span class="ornav"' + disc + '></span>' + (src ? '<img alt="" src="' + src + '">' : '') + '</span>'
     + '<span class="pkey">' + (ORN[k] || k || 'بدون') + '</span></button>';
@@ -742,7 +742,7 @@ function mountMemberExtras(root){
   const m = st.members.find((x) => x.id === st.memberId); if (!m) return;
   const wrap = root.querySelector('.wrap'); if (!wrap || document.getElementById('mx')) return;
   const d = document.createElement('div'); d.id = 'mx';
-  const lv = [1,2,3,4,5,6,7].map((n) => '<option value="' + n + '">مستوى ' + n + '</option>').join('');
+  const lv = [1,2,3,4,5,6,7].map((n) => '<option value="' + n + '">المستوى ' + n + '</option>').join('');
   d.innerHTML = '<div class="card"><div class="card-h"><h2>النقاط</h2><div class="spacer"></div><span class="badge">' + num(m.xp_balance||0) + ' نقطة متاحة · ' + num(m.xp) + ' إجمالي</span></div>' +
     '<div class="card-b"><div class="row"><input class="sel" id="xpAmt" type="number" placeholder="100 أو -50" style="max-width:150px"><input class="sel" id="xpNote" placeholder="سبب التغيير" style="flex:1;min-width:140px"><button class="btn sm" type="button" onclick="saveXp(\'' + m.id + '\')">طبّق</button></div><div class="hint" id="xpMsg" style="margin-top:8px"></div></div></div>' +
     '<div class="card"><div class="card-h"><h2>الشهادات</h2><div class="spacer"></div><span class="badge" id="certCount">…</span></div>' +
