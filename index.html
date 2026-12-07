@@ -334,6 +334,10 @@ body{font-size:14px;line-height:1.5;background:var(--bg)}
 .lst .rw .btn.sm:not(.ghost){background:transparent;border:1px solid rgba(255,198,26,.34);color:var(--y);padding:5px 11px}
 .lst .rw .btn.sm:not(.ghost):active{background:rgba(255,198,26,.10)}
 
+.lst .rw button.btn.sm:not(.ghost){background:transparent;border:0;color:var(--y);padding:6px 6px;font-size:12.5px}
+.lst .rw button.btn.sm.ghost{background:transparent;border:0;color:var(--mut);padding:6px 6px;font-size:12.5px}
+.lst .rw .bal{color:var(--txt);font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+
 </style>
 </head>
 <body>
@@ -827,12 +831,20 @@ function viewMember(){
 
 function paintCups(root){
   const wrap = root.querySelector('.wrap'); if (!wrap || document.getElementById('cups')) return;
-  const top = [...st.members].sort((a,b) => Number(b.xp||0) - Number(a.xp||0)).slice(0,3);
-  if (!top.length) return;
+  const top = st.members.filter(function(m){ return Number(m.xp) > 0; })
+    .sort(function(a,b){ return Number(b.xp) - Number(a.xp); }).slice(0, 3);
   const medal = ['🥇','🥈','🥉'], col = ['#FFC61A','#C9D2DD','#C98A4B'];
   const d = document.createElement('div'); d.id = 'cups';
-  d.innerHTML = '<div class="card"><div class="card-h"><h2>الترتيب</h2><div class="spacer"></div><span class="badge">أعلى 3 نقاط</span></div><div class="card-b">' + top.map((m,i) =>
-    '<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)"><div class="row" style="gap:10px;align-items:center"><span style="font-size:22px">' + medal[i] + '</span>' + avaHtml(m, 34) + '<b style="color:' + col[i] + '">' + esc(m.name||'عضو') + '</b></div><div class="hint">' + num(m.xp) + ' نقطة · مستوى ' + num(m.level) + '</div></div>').join('') + '</div></div>';
+  d.innerHTML = '<div class="card"><div class="card-h"><h2>الترتيب</h2><div class="spacer"></div><span class="badge">أعلى 3 نقاط</span></div>' +
+    (top.length
+      ? '<div class="card-b">' + top.map(function(m,i){
+          return '<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)">' +
+            '<div class="row" style="gap:10px;align-items:center"><span style="font-size:20px">' + medal[i] + '</span>' + avaHtml(m, 34) +
+            '<b style="color:' + col[i] + '">' + esc(m.name || 'عضو') + '</b></div>' +
+            '<div class="hint">' + num(m.xp) + ' نقطة · مستوى ' + num(m.level) + '</div></div>';
+        }).join('') + '</div>'
+      : '<div class="empty"><b>لسه مفيش ترتيب</b>الميداليات بتتوزع على اللي عنده نقاط فعلًا. أول ما حد يجمع نقاط هيظهر هنا.</div>') +
+  '</div>';
   wrap.insertBefore(d, wrap.children[1] || null);
 }
 function mountMemberExtras(root){
@@ -1459,7 +1471,7 @@ function pointsRow(m){
   return '<div class="rw" style="flex-wrap:wrap;cursor:default">' +
     avaHtml(m, 38) +
     '<div class="t"><b>' + esc(m.name || 'عضو') + '</b><small>مستوى ' + num(m.level) + ' · ' + num(m.xp) + ' إجمالي</small></div>' +
-    '<span class="end" style="color:var(--txt);font-weight:700;font-size:13px">' + num(m.xp_balance) + '</span>' +
+    '<span class="end bal">' + num(m.xp_balance) + '</span>' +
     '<button class="btn sm ' + (open ? 'ghost' : '') + '" type="button" onclick="togglePoints(\'' + m.id + '\')">' + (open ? 'إغلاق' : 'تعديل') + '</button>' +
     (open ? '<div class="padj">' +
         '<input id="xpAmt" type="number" inputmode="numeric" placeholder="100 أو -50">' +
