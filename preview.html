@@ -1363,11 +1363,12 @@ async function removeAvatar(id){
 async function setOrnament(id, value){
   if (st.demo){ toast('دي معاينة بس'); return; }
   try{
-    const r = await api('/rest/v1/rpc/set_ornament', { method:'POST', body: JSON.stringify({ target:id, val:value }) });
+    const r = await api('/rest/v1/rpc/admin_grant_ornament', { method:'POST', body: JSON.stringify({ target:id, val:value }) });
     if (!r.ok){
       const t = await r.text();
       let msg = 'مش قادر أحفظ الزينة';
       if (/crown_yellow/i.test(t)) msg = 'التاج الذهبي لحساب المالك بس';
+      else if (/مدفوعة/.test(t)) msg = 'الحاجة دي مش موجودة في المتجر';
       else if (/admin only/i.test(t)) msg = 'الحساب ده مش حساب مالك';
       else if (/ornament_check|invalid input/i.test(t)) msg = 'القيمة دي مش مقبولة';
       toast(msg); console.warn('ornament failed', r.status, t);
