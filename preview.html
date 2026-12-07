@@ -440,7 +440,7 @@ function avaHtml(m, size){
   return '<div class="av" style="' + base + '">' +
     esc(initials(m && m.name)) +
     (src ? '<img alt="" src="' + esc(src) + '"' + (path ? ' data-path="' + esc(path) + '"' : '') +
-      ' onload="this.classList.add(\'on\')" onerror="avaFail(this)" style="opacity:0">' : '') +
+      ' onload="this.classList.add(\'on\')" onerror="avaFail(this)">' : '') +
   '</div>';
 }
 
