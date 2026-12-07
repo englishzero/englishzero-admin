@@ -570,6 +570,16 @@ async function writeRow(marker, body, okMsg){
   if (!st.owner){ toast('الحساب ده مش حساب المالك'); return false; }
   st.busy = marker; render();
   try{
+    // one marker row per kind: update it in place, and only insert when it does not exist yet
+    const up = await api('/rest/v1/posts?link_url=eq.' + encodeURIComponent(marker) + '&select=id', {
+      method:'PATCH',
+      headers:{ Prefer:'return=representation' },
+      body: JSON.stringify({ body: body })
+    });
+    if (up.ok){
+      const rows = await up.json().catch(() => []);
+      if (Array.isArray(rows) && rows.length){ toast(okMsg); return true; }
+    }
     const r = await api('/rest/v1/posts', {
       method:'POST',
       headers:{ Prefer:'return=minimal' },
