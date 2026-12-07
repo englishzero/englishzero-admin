@@ -189,6 +189,20 @@ select.sel{background:#0E1116;border:1px solid var(--line2);color:var(--txt);bor
 @keyframes nmFire {0%,100%{background-position:50% 0}50%{background-position:50% 74%}}
 @keyframes nmDiamond {0%{background-position:125% 0}46%{background-position:-40% 0}100%{background-position:-40% 0}}
 @keyframes nmRoyal {0%,100%{background-position:0% 0}50%{background-position:100% 0}}
+/* ---------- new name effects (v8) ---------- */
+.nm-fuchsia{background:linear-gradient(100deg,#C2185B 0%,#FF4FA3 18%,#FFD1EC 34%,#E91E8C 52%,#FF6FBE 70%,#C2185B 88%,#FF4FA3 100%);background-size:230% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 6px rgba(255,64,160,.55));animation:nmSweep 4s linear infinite}
+.nm-rose_gold{background:linear-gradient(100deg,#B76E79 0%,#F7C6C7 18%,#FFF1F0 32%,#E8A0A8 48%,#C98089 64%,#FFD9DC 80%,#B76E79 100%);background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1px 0 rgba(255,220,220,.5));animation:nmSweep 5s linear infinite}
+.nm-blossom{color:#FFD3E4;-webkit-text-fill-color:#FFD3E4;animation:nmPulse 3.8s ease-in-out infinite}
+.nm-pearl{background:linear-gradient(180deg,#FFFFFF 0%,#FDF3E7 30%,#EFE0F0 55%,#FFFFFF 100%);background-size:100% 220%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1px 2px rgba(255,240,230,.55));animation:nmGlass 5.5s ease-in-out infinite}
+.nm-sakura{color:#FFE3F0;-webkit-text-fill-color:#FFE3F0;animation:nmPulse 4.6s ease-in-out infinite}
+.nm-lilac{color:#E5D4FF;-webkit-text-fill-color:#E5D4FF;animation:nmPulse 4.2s ease-in-out infinite}
+.nm-mint{background:linear-gradient(100deg,#0F9E7A 0%,#7CF0C8 20%,#EAFFF7 36%,#34D3A6 52%,#0F9E7A 70%,#9BF7D6 88%,#0F9E7A 100%);background-size:230% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:nmSweep 4.4s linear infinite}
+.nm-sunset{background:linear-gradient(100deg,#FF8A3D 0%,#FF5E7A 26%,#C64FD6 52%,#FF9A5A 74%,#FF5E7A 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 6px rgba(255,110,120,.45));animation:nmAurora 6s ease-in-out infinite}
+.nm-candy{background:repeating-linear-gradient(100deg,#FF7BC0 0 14px,#FFF0F8 14px 24px,#7BE0FF 24px 38px,#FFF0F8 38px 48px);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:nmSweep 6s linear infinite}
+.nm-velvet{color:#D9B8FF;-webkit-text-fill-color:#D9B8FF;animation:nmVelvet 5s ease-in-out infinite}
+@keyframes nmSweep{0%{background-position:130% 0}60%{background-position:-40% 0}100%{background-position:-40% 0}}
+@keyframes nmPulse{0%,100%{text-shadow:0 0 4px rgba(255,180,220,.45),0 0 14px rgba(255,120,190,.25)}50%{text-shadow:0 0 9px rgba(255,215,240,.95),0 0 26px rgba(255,120,190,.55)}}
+@keyframes nmVelvet{0%,100%{text-shadow:0 1px 0 #4A2C6B,0 0 10px rgba(160,90,255,.35)}50%{text-shadow:0 1px 0 #5E3A85,0 0 22px rgba(190,130,255,.65)}}
 /* ---------- ornament + effect pickers ---------- */
 .memwrap{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px}
 .notec{width:100%;margin-top:10px;border-top:1px solid var(--line2);padding-top:12px}
@@ -268,7 +282,9 @@ const OWNERS = ['dokdok1025@gmail.com','dokdok9130@gmail.com'];
 const M = { notice:'ezadmin:notice', fx:'ezadmin:fx', season:'ezadmin:season', cert:'ezadmin:cert' };
 const FX_LABEL = { none:'بدون تأثير', banner:'بانر مضيّء', shimmer:'لمعة معدن', glow:'توهج', liquid:'ذهب سايل',
   neon:'نيون', shadow:'ظل متحرك', chrome:'كروم', aurora:'شفق', depth:'حفر ثلاثي الأبعاد', foil:'ورق ذهبي',
-  glass:'زجاج', ember:'جمر', diamond:'ألماظ', fire:'لهب', royal:'ملكي' };
+  glass:'زجاج', ember:'جمر', diamond:'ألماظ', fire:'لهب', royal:'ملكي',
+  fuchsia:'فوشيا', rose_gold:'ذهبي وردي', blossom:'زهري', pearl:'لؤلؤي', sakura:'ساكورا',
+  lilac:'ليلكي', mint:'نعناعي', sunset:'غروب', candy:'كاندي', velvet:'مخمل' };
 const FX_FRAMES = { none:'بدون إطار', fire:'نار', smoke:'دخان', ice:'تلج', neon:'نيون', gold:'ذهب', light:'برق' };
 const FX_OVER = { none:'بدون تأثير على الصورة', burst:'نار بتولّع', wings:'أجنحة', shawl:'شال خليجي',
   foil:'ورق ذهبي', rays:'أشعة نور', sparks:'شرار', rain:'مطر ذهبي', plasma:'هالة ذهبية', hearts:'قلوب طايرة',
