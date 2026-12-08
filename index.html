@@ -1101,7 +1101,18 @@ async function saveXp(id){
     const t = await r.text();
     if (!r.ok){ if (msg) msg.textContent = xpErr(t); return; }
     const bal = Number(t);
-    const m = st.members.find((x) => x.id === id); if (m) m.xp_balance = bal;
+    const m = st.members.find((x) => x.id === id);
+    if (m){
+      m.xp_balance = bal;
+      try{
+        const g = await api('/rest/v1/profiles?select=xp,xp_balance&id=eq.' + encodeURIComponent(id));
+        if (g.ok){
+          const rows = await g.json();
+          const row = Array.isArray(rows) ? rows[0] : null;
+          if (row){ m.xp = Number(row.xp) || 0; m.xp_balance = Number(row.xp_balance) || 0; }
+        }
+      }catch(e){}
+    }
     st.pointsFor = null;
     render();
     toast('الرصيد بقى ' + cnt(bal, PL.point));
