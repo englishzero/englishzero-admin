@@ -763,6 +763,12 @@ async function sendNoticeTo(uid){
 }
 
 async function setGrant(uid, patch){
+  if (patch && patch.frame){
+    try{
+      const gr = await api('/rest/v1/rpc/admin_grant_item', { method:'POST', body: JSON.stringify({ target: uid, p_item: 'frame:' + patch.frame }) });
+      if (!gr.ok){ console.warn('grant frame item failed', gr.status, await gr.text()); toast('مش قادر أسجّل الإطار كمملوك للعضو، فمحفظتوش'); return; }
+    }catch(e){ toast('النت قطع، جرّب تاني'); return; }
+  }
   const cur = Object.assign({ name:'none', frame:null, crown:false, ornament:null }, st.grants[uid] || {});
   const next = Object.assign({}, cur, patch);
   const map = Object.assign({}, st.grants); map[uid] = next;
@@ -1541,6 +1547,14 @@ async function setEffect(id, name){
       toast(msg); console.warn('name_effect failed', r.status, t);
       await loadAll(); render(); return;
     }
+    if (name && name !== 'none'){
+      const gr = await api('/rest/v1/rpc/admin_grant_item', { method:'POST', body: JSON.stringify({ target:id, p_item:'effect:' + name }) });
+      if (!gr.ok){
+        console.warn('grant effect item failed', gr.status, await gr.text());
+        toast('التأثير اتحط على البروفيل بس معملش مملوك للعضو في المتجر، جرّب تاني');
+        await loadAll(); render(); return;
+      }
+    }
     const m = st.members.find((x) => x.id === id);
     if (m) m.name_effect = (name && name !== 'none') ? name : null;
     toast((name && name !== 'none') ? 'تأثير الاسم اتحفظ على بروفيل العضو' : 'اتشال تأثير الاسم');
@@ -1887,6 +1901,12 @@ function memId(m){
   return '';
 }
 async function setGrant(uid, patch){
+  if (patch && patch.frame){
+    try{
+      const gr = await api('/rest/v1/rpc/admin_grant_item', { method:'POST', body: JSON.stringify({ target: uid, p_item: 'frame:' + patch.frame }) });
+      if (!gr.ok){ console.warn('grant frame item failed', gr.status, await gr.text()); toast('مش قادر أسجّل الإطار كمملوك للعضو، فمحفظتوش'); return; }
+    }catch(e){ toast('النت قطع، جرّب تاني'); return; }
+  }
   const cur = Object.assign({ name:'none', frame:null, crown:false, ornament:null }, st.grants[uid] || {});
   const next = Object.assign({}, cur, patch);
   const map = Object.assign({}, st.grants); map[uid] = next;
