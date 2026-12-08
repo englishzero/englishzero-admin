@@ -811,6 +811,15 @@ async function newSeason(){
 }
 
 /* ---------- views ---------- */
+const CERT_KIND = { level:'إتمام مستوى', admin:'منحة من المالك', owner:'منحة من المالك', challenge:'تحدي', season:'موسم', demo:'تجريبية' };
+function certKind(k){ return CERT_KIND[String(k || '').toLowerCase()] || 'شهادة'; }
+/* اسم العضو في أي قائمة اختيار: الاسم، ثم الهاندل مرة واحدة بس، ومش بيتكرر */
+function memberLabel(m){
+  if (!m) return 'عضو';
+  const extra = memId(m);
+  const same = m.handle && String(extra).replace(/^@/, '') === String(m.handle).replace(/^@/, '');
+  return esc(m.name || 'عضو') + (m.handle ? ' · @' + esc(m.handle) : '') + (extra && !same ? ' · ' + esc(extra) : '');
+}
 function memberName(id){ const m = st.members.find((x) => x.id === id); return m ? (m.name || 'عضو') : 'عضو'; }
 
 function viewSignIn(){
@@ -892,8 +901,8 @@ function viewMember(){
   const chOther = ch ? st.members.find((x) => x.id === (ch.sender === m.id ? ch.receiver : ch.sender)) : null;
   const others = st.members.filter((x) => x.id !== m.id);
   const selA = st.chalA || m.id;
-  const optA = st.members.map((x) => `<option value="${x.id}" ${selA === x.id ? 'selected' : ''}>${esc(x.name || 'عضو')}${x.handle ? ' · @' + esc(x.handle) : ''} · ${esc(memId(x))}</option>`).join('');
-  const optB = others.map((x) => `<option value="${x.id}" ${st.chalB === x.id ? 'selected' : ''}>${esc(x.name || 'عضو')}${x.handle ? ' · @' + esc(x.handle) : ''} · ${esc(memId(x))}</option>`).join('');
+  const optA = st.members.map((x) => `<option value="${x.id}" ${selA === x.id ? 'selected' : ''}>${memberLabel(x)}</option>`).join('');
+  const optB = others.map((x) => `<option value="${x.id}" ${st.chalB === x.id ? 'selected' : ''}>${memberLabel(x)}</option>`).join('');
   return `<div class="row" style="margin-top:16px"><button class="btn sm ghost" type="button" onclick="closeMember()">→ رجوع للأعضاء</button></div>
   <div class="card">
     <div class="card-h"><h2>${esc(m.name || 'عضو')}</h2><div class="spacer"></div>
@@ -918,7 +927,6 @@ function viewMember(){
           ${Object.keys(FX_FRAMES).map((k) => `<option value="${k}" ${(g.frame||'none')===k?'selected':''}>${FX_FRAMES[k]}</option>`).join('')}
         </select>
         <button class="tg" type="button" onclick="askNotice('${m.id}')">إشعار</button>
-        <button class="tg" type="button" onclick="askCert('${m.id}')">${IC.cap} شهادة</button>
         <button class="tg ${m.banned ? 'on' : ''}" type="button" onclick="askBan('${m.id}')">${m.banned ? 'فك الإيقاف' : 'إيقاف العضو'}</button>
         <button class="tg ${m.free_calls ? 'on' : ''}" type="button" onclick="toggleFreeCalls('${m.id}', ${m.free_calls ? 'false' : 'true'})">${m.free_calls ? 'مكالمات مجانية ✓' : 'مكالمات مجانية'}</button>
         <button class="tg" type="button" onclick="askMemberRemove('${m.id}')">امسح بوستاته (الحساب بيفضل)</button>
@@ -934,6 +942,13 @@ function viewMember(){
         <div class="row" style="margin-top:10px">
           <button class="btn sm danger" type="button" onclick="doBan('${m.id}', ${m.banned ? 'false' : 'true'})" ${st.banBusy ? 'disabled' : ''}>${st.banBusy ? '...' : (m.banned ? 'متأكد، فك الإيقاف' : 'متأكد، أوقف العضو')}</button>
           <button class="btn sm ghost" type="button" onclick="cancelBan()">إلغاء</button>
+        </div>
+      </div>` : ''}
+      ${st.confirmMember === m.id ? `<div class="notec">
+        <div class="hint" style="font-size:12.5px;color:var(--mut);line-height:1.8">هيتمسح كل بوستاته وتعليقاته ولايكاته، ورسايله وتحدياته اللي هو طرف فيها. الحساب نفسه بيفضل زي ما هو، ومستواه ونقطه وتقدمه في الدروس مش بيتمسحو.</div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sm danger" type="button" onclick="doMemberRemove('${m.id}')" ${st.memberRemoveBusy ? 'disabled' : ''}>${st.memberRemoveBusy ? '...' : 'متأكد، امسح بوستاته'}</button>
+          <button class="btn sm ghost" type="button" onclick="cancelReport()">إلغاء</button>
         </div>
       </div>` : ''}
       ${st.noteTo === m.id ? `<div class="notec">
@@ -1025,7 +1040,7 @@ async function loadXpCertsPosts(id){
     const cs = r.ok ? await r.json() : [];
     const el = document.getElementById('certCount'); if (el) el.textContent = num(cs.length) + ' شهادة';
     const list = document.getElementById('certList');
-    if (list) list.innerHTML = cs.length ? cs.map((c) => '<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line2)"><div><b>' + esc(c.serial) + '</b> <span class="hint">مستوى ' + num(c.level) + ' · ' + esc(c.kind) + '</span>' + (c.revoked ? ' <span class="badge" style="color:#FF8080">اتلغت</span>' : '') + '</div>' + (c.revoked ? '' : '<button class="btn sm ghost" type="button" onclick="revokeCert(\'' + c.serial + '\')">إلغاء</button>') + '</div>').join('') : '<div class="hint">مفيش شهادات لسه.</div>';
+    if (list) list.innerHTML = cs.length ? cs.map((c) => '<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line2)"><div><b>' + esc(c.serial) + '</b> <span class="hint">مستوى ' + num(c.level) + ' · ' + esc(certKind(c.kind)) + '</span>' + (c.revoked ? ' <span class="badge" style="color:#FF8080">اتلغت</span>' : '') + '</div>' + (c.revoked ? '' : '<button class="btn sm ghost" type="button" onclick="revokeCert(\'' + c.serial + '\')">إلغاء</button>') + '</div>').join('') : '<div class="hint">مفيش شهادات لسه.</div>';
   }catch(e){}
   try{
     const r2 = await api('/rest/v1/posts?select=id,body,hidden,removed,created_at,media_path,link_url&author=eq.' + id + '&link_url=is.null&order=created_at.desc&limit=50');
@@ -1342,17 +1357,22 @@ async function doReportRemove(id){
 }
 async function doMemberRemove(uid){
   st.confirmMember = null;
+  st.memberRemoveBusy = true; render();
   try{
     const r = await api('/rest/v1/rpc/member_remove', { method:'POST', body: JSON.stringify({ uid:uid }) });
     const t = await r.text();
     if (!r.ok) throw new Error(t);
     toast(t.replace(/"/g,'') === 'removed' ? 'بوستات العضو اتشالت' : arErr(t));
   }catch(e){ toast('مش عارف أشيلها'); console.warn('member_remove', e); }
-  await loadReports(); render();
+  finally { st.memberRemoveBusy = false; }
+  await loadAll(); render();
 }
 
 function viewMembers(){
-  return '<div class="cntline">' + cnt((st.members || []).length, PL.member) + '</div>' +
+  const q0 = String(st.q || '').trim().toLowerCase();
+  const all = (st.members || []).length;
+  const shown = q0 ? (st.members || []).filter((m) => String(m.name || '').toLowerCase().indexOf(q0) >= 0 || String(m.handle || '').toLowerCase().indexOf(q0) >= 0).length : all;
+  return '<div class="cntline">' + (q0 ? (cnt(shown, PL.member) + ' من ' + num(all)) : cnt(all, PL.member)) + '</div>' +
     '<div class="srch"><input id="q" placeholder="دوّر بالاسم" value="' + esc(st.q || '') + '" oninput="onSearch(this.value)"></div>' +
     ((st.members || []).length >= 500 ? '<div class="hint" style="padding:0 4px 8px">بيظهر أول 500 عضو بس — فيه أكتر.</div>' : '') +
     '<div id="listbox" class="mlist">' + membersListHtml() + '</div>';
@@ -1367,7 +1387,7 @@ function membersListHtml(){
 
 function viewCerts(){
   const list = (st.certs || []).slice(0, 200);
-  const label = (m) => esc(m.name || 'عضو') + (m.handle ? ' · @' + esc(m.handle) : '') + ' · ' + esc(memId(m));
+  const label = (m) => memberLabel(m);
   const opts = (st.members || []).map((m) => '<option value="' + m.id + '">' + label(m) + '</option>').join('');
   const lv = [1,2,3,4,5,6,7].map((n) => '<option value="' + n + '">المستوى ' + n + '</option>').join('');
   let html = '<div class="card"><div class="card-h"><h2>امنح شهادة</h2></div><div class="card-b">' +
@@ -1675,7 +1695,8 @@ function viewOverview(){
   const mem = (st.members || []).length;
   const posts = (st.posts || []).length;
   const bal = (st.members || []).reduce((a, m) => a + Number(m.xp_balance || 0), 0);
-  const certs = (st.certs || []).length;
+  const earned = (st.members || []).reduce((a, m) => a + Number(m.xp || 0), 0);
+  const certs = (st.certs || []).filter((c) => !c.revoked).length;
   const openRep = (st.reports || []).filter((r) => r.status === 'open').length;
   const chals = (st.chals || []).length;
   const tile = (v, l, cls) => '<div class="kpi' + (cls ? ' ' + cls : '') + '"><b>' + v + '</b><span>' + l + '</span></div>';
@@ -1683,7 +1704,8 @@ function viewOverview(){
   let html = '<div class="kpis">' +
     tile(num(mem), 'عضو') +
     tile(num(posts), 'بوست') +
-    tile(num(bal), 'نقطة في التطبيق') +
+    tile(num(earned), 'نقطة مكتسبة (عليها الترتيب)') +
+    tile(num(bal), 'نقطة متاحة للصرف') +
     tile(num(certs), 'شهادة') +
     tile(num(openRep), 'بلاغ مفتوح', openRep ? 'warn' : '') +
     tile(num(chals), 'تحدي شغّال') +
@@ -1740,7 +1762,7 @@ function postRow(p){
 }
 function viewPoints(){
   return '<div class="srch"><input id="q" placeholder="دوّر بالاسم" value="' + esc(st.q || '') + '" oninput="onSearch(this.value)">' +
-    '<span class="end">' + num((st.members || []).reduce((a, m) => a + Number(m.xp_balance || 0), 0)) + ' نقطة متاحة</span></div>' +
+    '<span class="end">' + num((st.members || []).reduce((a, m) => a + Number(m.xp || 0), 0)) + ' نقطة مكتسبة · ' + num((st.members || []).reduce((a, m) => a + Number(m.xp_balance || 0), 0)) + ' متاحة</span></div>' +
     '<div id="listbox">' + pointsListHtml() + '</div>' +
     '<div class="hint" style="padding:0 4px;line-height:1.9">كل تعديل بيتكتب في سجل النقاط بسبب.<br>الرصيد بيبقى مجموع السجل بالظبط، والرقم السالب بيخصم.</div>';
 }
@@ -1755,7 +1777,7 @@ function pointsRow(m){
   const open = st.pointsFor === m.id;
   return '<div class="rw" style="flex-wrap:wrap;cursor:default">' +
     avaHtml(m, 38) +
-    '<div class="t"><b>' + esc(m.name || 'عضو') + '</b><small>مستوى ' + num(m.level) + ' · ' + num(m.xp) + ' إجمالي</small></div>' +
+    '<div class="t"><b>' + esc(m.name || 'عضو') + '</b><small>مستوى ' + num(m.level) + ' · ' + num(m.xp) + ' نقطة مكتسبة (الترتيب) · ' + num(m.xp_balance) + ' متاحة للصرف</small></div>' +
     '<span class="end bal">' + num(m.xp_balance) + '</span>' +
     '<button class="btn sm ' + (open ? 'ghost' : '') + '" type="button" onclick="togglePoints(\'' + m.id + '\')">' + (open ? 'إغلاق' : 'تعديل') + '</button>' +
     (open ? '<div class="padj">' +
@@ -1766,7 +1788,7 @@ function pointsRow(m){
   '</div>';
 }
 const DEL_FN = '/functions/v1/delete-account';
-const DEL_LABEL = { posts:'بوست', comments:'تعليق', likes:'لايك', messages:'رسالة', notifications:'إشعار', grants:'تاج/إطار', certificates:'شهادة', storage_objects:'ملف' };
+const DEL_LABEL = { posts:'بوست', comments:'تعليق', likes:'لايك', messages:'رسالة', notifications:'إشعار', grants:'تاج/إطار', certificates:'شهادة', storage_objects:'ملف', profile:'البروفيل', profiles:'البروفيل', progress:'تقدم الدروس', level_passes:'مستويات عدّاها', review_cards:'كروت المراجعة', challenge_rounds:'جولات التحدي', challenges:'تحديات', comment_likes:'لايكات التعليقات', follows:'متابعات', sessions:'جلسات', avatars:'صور', ornaments:'زينة', shop:'مشتريات', xp_log:'سجل النقاط', announcements_seen:'إعلانات شافها', push_tokens:'أجهزة الإشعارات', account:'الحساب' };
 function askDeleteMember(id){
   if (st.demo){ toast('دي معاينة بس'); return; }
   const m = st.members.find(function(x){ return x.id === id; }); if (!m) return;
@@ -1805,7 +1827,7 @@ async function doDeleteMember(id, m){
     const c = (j && j.counts) || null;
     closeDlg(); st.memberId = null; await loadAll(); render();
     if (c){
-      const parts = Object.keys(c).map(function(k){ return (DEL_LABEL[k] || k) + ': ' + num(c[k]); });
+      const parts = Object.keys(c).filter(function(k){ return Number(c[k]) > 0; }).map(function(k){ return (DEL_LABEL[k] || 'عناصر') + ': ' + num(c[k]); });
       toast('العضو اتمسح. ' + parts.join(' · '));
     } else { toast('العضو اتمسح.'); }
   }catch(e){
@@ -1854,7 +1876,7 @@ async function saveChalSettings(){
   const q = document.getElementById('csQ'), e = document.getElementById('csE'), msg = document.getElementById('csMsg');
   const qv = Number(q && q.value), ev = Number(e && e.value);
   if (!(qv >= 5 && qv <= 300)){ if (msg) msg.textContent = 'ثواني السؤال لازم تكون من 5 لـ 300'; return; }
-  if (!(ev >= 10 && ev <= 3600)){ if (msg) msg.textContent = 'مدة الطلب لازم تكون من 10 لـ 3600 ثانية'; return; }
+  if (!(ev >= 10 && ev <= 86400)){ if (msg) msg.textContent = 'مدة الطلب لازم تكون من 10 لـ 86400 ثانية (24 ساعة)'; return; }
   if (msg) msg.textContent = '…';
   try{
     const r = await api('/rest/v1/rpc/admin_set_challenge_settings', { method:'POST', body: JSON.stringify({ p_question_seconds: qv, p_request_expiry_seconds: ev }) });
@@ -2154,6 +2176,7 @@ async function sendAnn(){
 }
 
 async function loadAnnouncements(){
+  if (st.owner && !st.demo) probeAnnDelete();
   try{
     const r = await api('/rest/v1/rpc/announcements_list', { method:'POST', body: '{}' });
     if (!r.ok){ st.anns = []; st.annErr = true; console.warn('announcements_list', r.status, await r.text()); return; }
@@ -2192,6 +2215,7 @@ function annRow(a){
   else if (expPast) acts += '<span class="hint">الإعلان خلص وقته ومش هينفع يتفعّل تاني</span>';
   else acts += '<button class="iconbtn" type="button" onclick="annAskAct(\'' + a.id + '\')">تفعيل</button>';
   if (live) acts += '<button class="iconbtn" type="button" onclick="annAskResend(\'' + a.id + '\')">إعادة إرسال</button>';
+  if (st.annDelOK) acts += '<button class="iconbtn" type="button" onclick="annAskDel(\'' + a.id + '\')" style="color:#FF8A8A">حذف نهائي</button>';
   let extra = '';
   if (st.annStop === a.id){
     extra = '<div class="warn" style="margin-top:9px">الإيقاف بيشيل الصندوق من التطبيق على طول، ومفيش رجوع فيه من هنا.' +
@@ -2204,6 +2228,12 @@ function annRow(a){
       '<div class="row" style="gap:8px;margin-top:9px">' +
       '<button class="btn sm" type="button" onclick="annActivate(\'' + a.id + '\')" ' + (busyAct ? 'disabled' : '') + '>' + (busyAct ? 'بيتفعّل...' : 'متأكد، فعّله') + '</button>' +
       '<button class="btn sm ghost" type="button" onclick="annCancelAct()">إلغاء</button></div></div>';
+  }
+  if (st.annDel === a.id){
+    extra = '<div class="warn" style="margin-top:9px">الحذف النهائي بيشيل الإعلان من اللستة ومن قاعدة البيانات خالص، ومش هينفع يترجع. الأعضاء اللي شافوه مش هيتأثروا.' +
+      '<div class="row" style="gap:8px;margin-top:9px">' +
+      '<button class="btn sm danger" type="button" onclick="annDel(\'' + a.id + '\')" ' + (st.annBusy === 'del:' + a.id ? 'disabled' : '') + '>' + (st.annBusy === 'del:' + a.id ? 'بيتحذف...' : 'متأكد، احذفه نهائي') + '</button>' +
+      '<button class="btn sm ghost" type="button" onclick="annCancelDel()">إلغاء</button></div></div>';
   }
   if (st.annResend === a.id){
     extra = '<div class="demo" style="margin-top:9px">إعادة الإرسال بتبعت نفس الإعلان تاني كإشعار جديد. اللي قفل الصندوق قبل كده مش هيرجع له — الصندوق مش بيرجع للحد اللي قفله، والإشعار بس هو اللي بيروح تاني. لو عايز يوصله من جديد، الأفضل تبعت إعلان جديد.' +
@@ -2234,6 +2264,29 @@ function annAskStop(id){ st.annResend = null; st.annAct = null; st.annStop = (st
 function annAskAct(id){ st.annStop = null; st.annResend = null; st.annAct = (st.annAct === id ? null : id); render(); }
 function annCancelAct(){ st.annAct = null; render(); }
 function annCancelStop(){ st.annStop = null; render(); }
+function annAskDel(id){ st.annStop = null; st.annAct = null; st.annResend = null; st.annDel = (st.annDel === id ? null : id); render(); }
+function annCancelDel(){ st.annDel = null; render(); }
+async function probeAnnDelete(){
+  if (st.demo || !st.owner){ st.annDelOK = false; return; }
+  try{
+    const r = await api('/rest/v1/rpc/announcement_delete', { method:'POST', body: JSON.stringify({ p_id: '00000000-0000-0000-0000-000000000000' }) });
+    const t = await r.text();
+    st.annDelOK = !(r.status === 404 && /PGRST202/.test(t));
+  }catch(e){ st.annDelOK = false; }
+  render();
+}
+async function annDel(id){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  st.annBusy = 'del:' + id; render();
+  try{
+    const r = await api('/rest/v1/rpc/announcement_delete', { method:'POST', body: JSON.stringify({ p_id: id }) });
+    if (!r.ok){ toast(annErr(await r.text())); return; }
+    st.annDel = null;
+    toast('الإعلان اتحذف نهائي');
+    await loadAnnouncements();
+  }catch(e){ toast('النت قطع، جرّب تاني'); }
+  finally{ st.annBusy = ''; render(); }
+}
 function annAskResend(id){ st.annStop = null; st.annAct = null; st.annResend = (st.annResend === id ? null : id); render(); }
 function annCancelResend(){ st.annResend = null; render(); }
 
