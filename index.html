@@ -280,11 +280,11 @@ body{font-size:14px;line-height:1.5;background:var(--bg)}
 .iconbtn:active{background:rgba(255,255,255,.05)}
 .wrap{max-width:760px;margin:0 auto;padding:10px 10px calc(96px + env(safe-area-inset-bottom))}
 @media(min-width:900px){.wrap{padding-bottom:24px}}
-.nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:grid;grid-template-columns:repeat(7,1fr);gap:2px;background:rgba(10,11,14,.97);border-top:1px solid var(--line2);padding:6px 3px calc(8px + env(safe-area-inset-bottom))}
+.nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;background:rgba(10,11,14,.97);border-top:1px solid var(--line2);padding:6px 3px calc(8px + env(safe-area-inset-bottom))}
 .nav button{background:none;border:0;color:var(--mut);font-size:9px;font-weight:600;padding:6px 1px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1;white-space:nowrap;overflow:hidden;letter-spacing:-.2px}
 .nav button.on{color:var(--y);background:rgba(255,198,26,.09)}
 .nav .ni{font-size:14px;line-height:1}
-@media(min-width:900px){.nav{position:sticky;top:52px;bottom:auto;grid-template-columns:repeat(7,auto);justify-content:center;gap:6px;padding:8px;border-top:0;border-bottom:1px solid var(--line2)}.nav button{flex-direction:row;gap:6px;font-size:12.5px;padding:8px 14px}}
+@media(min-width:900px){.nav{position:sticky;top:52px;bottom:auto;grid-template-columns:repeat(8,auto);justify-content:center;gap:6px;padding:8px;border-top:0;border-bottom:1px solid var(--line2)}.nav button{flex-direction:row;gap:6px;font-size:12.5px;padding:8px 14px}}
 .card{background:var(--card);border:1px solid var(--line2);border-radius:var(--r);margin:0 0 10px;overflow:hidden;box-shadow:none}
 .card-h{display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid var(--line2)}
 .card-h h2{font-size:13px;margin:0;font-weight:700;letter-spacing:.1px}
@@ -314,6 +314,16 @@ body{font-size:14px;line-height:1.5;background:var(--bg)}
 .av{position:relative;overflow:hidden}
 .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;opacity:0;transition:opacity .18s ease}
 .av img.on{opacity:1}
+/* ---------- announcements ---------- */
+.achip{display:inline-flex;align-items:center;gap:7px;background:rgba(255,198,26,.08);border:1px solid rgba(255,198,26,.32);border-radius:999px;padding:3px 5px 3px 10px;font-size:12px;font-weight:700;color:var(--y2)}
+.achip .x{border:0;background:rgba(255,255,255,.07);color:#FFB3B3;border-radius:999px;width:20px;height:20px;line-height:1;font-size:14px;padding:0;display:grid;place-items:center}
+.pick{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line2);border-radius:11px;background:#0E1116;width:100%;text-align:right;color:inherit;font:inherit;font-size:12.5px;cursor:pointer}
+.pick:active{background:rgba(255,198,26,.06)}
+.pick .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick .ph{font-size:11px;color:var(--mut);direction:ltr}
+.rev{border:1px solid rgba(255,198,26,.35);background:rgba(255,198,26,.05);border-radius:12px;padding:12px 14px}
+.rev .rt{font-weight:800;font-size:13.5px;margin-bottom:7px}
+.rev .rb{font-size:12.5px;color:#D6D9DF;line-height:1.85;white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto;border-inline-start:2px solid rgba(255,198,26,.35);padding-inline-start:10px}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
 .kpi{background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:9px 12px}
 .kpi b{display:block;font-size:19px;font-weight:800;letter-spacing:-.3px;font-variant-numeric:tabular-nums;line-height:1.25}
@@ -396,7 +406,8 @@ const st = {
   members: [], notices: [], grants: {}, certs: [], season: null, reports: [], confirmReport: null, confirmMember: null, noteTo: null, noteText: '',
   memberId: null, banConfirm: false, banBusy: false, chals: [], chalA: '', chalB: '', chalBusy: false, chalMsg: '',
   q: '', noticeText: '', callsRate: null, lessonPoints: null, levelPassPoints: null,
-  posts: [], pointsFor: null
+  posts: [], pointsFor: null,
+  anns: [], annErr: false, annBusy: '', annForm: null, annReview: false, annStop: null, annResend: null, annQ: '', annPick: []
 };
 
 /* ---------- helpers ---------- */
@@ -410,7 +421,8 @@ const PL = {
   cert:   ['شهادة','شهادتين','شهادات','شهادة'],
   post:   ['بوست','بوستين','بوستات','بوست'],
   comment:['تعليق','تعليقين','تعليقات','تعليق'],
-  like:   ['لايك','لايكين','لايكات','لايك']
+  like:   ['لايك','لايكين','لايكات','لايك'],
+  ann:    ['إعلان','إعلانين','إعلانات','إعلان']
 };
 function plr(n, one, two, few, many){ n = Number(n) || 0; if (n === 1) return one; if (n === 2) return two; if (n >= 3 && n <= 10) return few; return many; }
 function cnt(n, f){ return num(n) + ' ' + plr(n, f[0], f[1], f[2], f[3]); }
@@ -622,6 +634,7 @@ async function loadAll(){
 
   await loadPosts();
   await loadGrantsTable();
+  await loadAnnouncements();
 }
 
 /* ---------- writes ---------- */
@@ -1412,13 +1425,14 @@ function render(){
   let body;
   if (st.memberId) body = viewMember();
   else if (tab === 'overview') body = viewOverview();
+  else if (tab === 'ann') body = viewAnn();
   else if (tab === 'members') body = viewMembers();
   else if (tab === 'posts') body = viewPosts();
   else if (tab === 'points') body = viewPoints();
   else if (tab === 'certs') body = viewCerts();
   else if (tab === 'chals') body = viewChals();
   else body = viewSettings();
-  const titles = { overview:'نظرة عامة', members:'الأعضاء', posts:'البوستات', points:'النقاط', certs:'الشهادات', chals:'التحديات', settings:'الإعدادات' };
+  const titles = { overview:'نظرة عامة', ann:'الإعلانات', members:'الأعضاء', posts:'البوستات', points:'النقاط', certs:'الشهادات', chals:'التحديات', settings:'الإعدادات' };
   const title = st.memberId ? 'صفحة عضو' : (titles[tab] || 'لوحة التحكم');
   root.innerHTML =
     '<header class="appbar"><div class="logo">EZ</div>' +
@@ -1453,6 +1467,7 @@ function markDemoRows(root){
 function setTab(k){
   st.tab = k; st.memberId = null; st.q = ''; st.pointsFor = null;
   st.confirmReport = null; st.confirmMember = null; st.confirmSeason = false;
+  st.annReview = false; st.annStop = null; st.annResend = null;
   render(); window.scrollTo(0, 0);
 }
 function onNoticeInput(v){ const v2 = String(v || '').slice(0, 200); st.noticeText = v2; const left = Math.max(0, 200 - v2.length); const el = document.querySelector('.count'); if (el) el.textContent = leftLabel(left); const b = document.querySelector('.card-b .btn'); if (b) b.disabled = !st.owner || st.demo || v2.trim().length < 3 || st.busy === M.notice; }
@@ -1638,11 +1653,13 @@ const ICON = {
   points:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4 20 9.2 12 20.6 4 9.2l8-5.8Z"/><path d="M4.2 9.2h15.6"/></svg>',
   certs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9.3" r="5.1"/><path d="M8.7 13.9 7.1 20.6 12 18.2l4.9 2.4-1.6-6.7"/></svg>',
   chals:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.2 2.6 5 13.4h5.6L9.4 21.4 18.6 9.9h-5.9l.5-7.3Z"/></svg>',
+  ann:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 10.2v3.6a1.4 1.4 0 0 0 1.4 1.4h2.2l7.4 4.2V4.6L7.2 8.8H5a1.4 1.4 0 0 0-1.4 1.4Z"/><path d="M17.6 8.6a4.4 4.4 0 0 1 0 6.8"/></svg>',
   settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M12 3.4v2.3M12 18.3v2.3M4.6 12H2.3M21.7 12h-2.3M6.7 6.7 5.1 5.1M18.9 18.9l-1.6-1.6M6.7 17.3 5.1 18.9M18.9 5.1l-1.6 1.6"/></svg>'
 };
 function navBar(active){
   const items = [
     ['overview','نظرة',ICON.overview],
+    ['ann','الإعلانات',ICON.ann],
     ['members','الأعضاء',ICON.members],
     ['posts','البوستات',ICON.posts],
     ['points','النقاط',ICON.points],
@@ -1936,6 +1953,302 @@ async function loadGrantsTable(){
     }
     st.grants = map;
   }catch(e){}
+}
+
+/* ---------- announcements (إعلانات) ---------- */
+function ANNF(){ if (!st.annForm) st.annForm = { title:'', body:'', aud:'all', members:[], expires:'' }; return st.annForm; }
+function annLive(a){
+  if (!a || !a.active) return false;
+  if (!a.expires_at) return true;
+  const t = new Date(a.expires_at);
+  return !isNaN(t) && t.getTime() > Date.now();
+}
+function annWhen(iso){
+  try{
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'}) + ' ' + d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){ return ''; }
+}
+function annExpOk(){
+  const f = ANNF();
+  if (!f.expires) return true;
+  const d = new Date(f.expires);
+  return !isNaN(d) && d.getTime() > Date.now();
+}
+function annValid(){
+  const f = ANNF();
+  if (!String(f.title || '').trim()) return false;
+  if (!String(f.body || '').trim()) return false;
+  if (f.aud === 'members' && !(f.members || []).length) return false;
+  if (!annExpOk()) return false;
+  return true;
+}
+function annReachCount(){
+  const f = ANNF();
+  if (f.aud === 'all') return (st.members || []).filter((m) => !m.banned).length;
+  return (st.members || []).filter((m) => (f.members || []).indexOf(m.id) >= 0 && !m.banned).length;
+}
+function annPickedList(){
+  const f = ANNF();
+  return (st.members || []).filter((m) => (f.members || []).indexOf(m.id) >= 0);
+}
+function annBannedPicked(){ return annPickedList().filter((m) => m.banned); }
+function annReachHtml(){
+  const f = ANNF();
+  if (f.aud === 'members' && !(f.members || []).length) return 'اختار عضو واحد على الأقل';
+  let s = 'هيوصل لـ ' + cnt(annReachCount(), PL.member);
+  const b = annBannedPicked();
+  if (b.length) s += ' — ' + (b.length === 1 ? 'وعضو موقوف مش هيوصله' : 'و' + num(b.length) + ' أعضاء موقوفين مش هيوصلهم');
+  return s;
+}
+function annResults(){
+  const q = String(st.annQ || '').trim().toLowerCase().replace(/^@/, '');
+  const picked = ANNF().members || [];
+  let rows = (st.members || []).filter((m) => picked.indexOf(m.id) < 0);
+  if (q) rows = rows.filter((m) => String(m.name || '').toLowerCase().indexOf(q) >= 0 || String(m.handle || '').toLowerCase().replace(/^@/, '').indexOf(q) >= 0);
+  return rows.slice(0, 8);
+}
+function annFoundHtml(){
+  const rows = annResults();
+  const q = String(st.annQ || '').trim();
+  if (!rows.length) return '<div class="hint">' + (q ? 'مفيش عضو بالاسم ده' : 'لسه مفيش أعضاء تانيين') + '</div>';
+  return '<div style="display:flex;flex-direction:column;gap:6px">' + rows.map((m) =>
+    '<button class="pick" type="button" onclick="annToggle(\'' + m.id + '\')">' + avaHtml(m, 26) +
+      '<span class="pn">' + esc(m.name || 'عضو') +
+        (m.banned ? ' <span class="badge" style="color:#FF8080;border-color:rgba(255,92,92,.35);background:rgba(255,92,92,.08)">موقوف</span>' : '') + '</span>' +
+      (m.handle ? '<span class="ph">@' + esc(String(m.handle).replace(/^@/, '')) + '</span>' : '') +
+    '</button>').join('') + '</div>';
+}
+function annPickedHtml(){
+  const list = annPickedList();
+  if (!list.length) return '<div class="hint" style="margin-top:9px">لسه مختارتش حد — لازم تختار عضو واحد على الأقل قبل الإرسال.</div>';
+  return '<div class="hint" style="margin-top:11px">هيتبعت لـ ' + cnt(list.length, PL.member) + ' بس</div>' +
+    '<div class="row" style="gap:6px;margin-top:6px">' + list.map((m) =>
+    '<span class="achip">' + esc(m.name || 'عضو') + '<button class="x" type="button" onclick="annToggle(\'' + m.id + '\')" title="شيل">×</button></span>').join('') + '</div>';
+}
+function paintAnnForm(){
+  const r = document.getElementById('annreach');
+  if (r) r.innerHTML = annReachHtml();
+  const b = document.getElementById('annnext');
+  if (b) b.disabled = (!annValid() || st.demo || !st.owner);
+  const e = document.getElementById('annexpmsg');
+  if (e) e.textContent = annExpOk() ? '' : 'التاريخ ده عدّى — اختار وقت في المستقبل';
+}
+function annSet(k, v){ ANNF()[k] = v; paintAnnForm(); }
+function annAud(v){ ANNF().aud = v; st.annReview = false; render(); }
+function annQ(v){ st.annQ = v; const box = document.getElementById('annfound'); if (box) box.innerHTML = annFoundHtml(); }
+function annToggle(id){
+  const f = ANNF();
+  const i = f.members.indexOf(id);
+  if (i >= 0) f.members.splice(i, 1); else f.members.push(id);
+  st.annReview = false;
+  render();
+}
+function annReviewOn(){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  if (!annValid()){ toast('لسه فيه حاجة ناقصة في الإعلان'); return; }
+  st.annReview = true;
+  render();
+  window.scrollTo(0, 0);
+}
+function annReviewOff(){ st.annReview = false; render(); }
+
+function viewAnn(){
+  const f = ANNF();
+  if (st.annReview) return viewAnnReview();
+  const audBtn = (k, l) => '<button class="tg' + (f.aud === k ? ' on' : '') + '" type="button" onclick="annAud(\'' + k + '\')">' + l + '</button>';
+  let html = '<div class="card"><div class="card-h"><h2>إعلان جديد</h2><div class="spacer"></div><span class="badge">' + cnt((st.members || []).length, PL.member) + '</span></div>' +
+    '<div class="card-b">' +
+      '<input class="sel" id="anntitle" maxlength="80" placeholder="عنوان الإعلان" value="' + esc(f.title) + '" oninput="annSet(\'title\',this.value)" style="width:100%">' +
+      '<textarea class="sel" id="annbody" placeholder="نص الإعلان... مثلاً: بكرة الساعة 9 مساءً اختبار المستوى التاني" oninput="annSet(\'body\',this.value)" style="margin-top:10px;min-height:120px">' + esc(f.body) + '</textarea>' +
+      '<div class="row" style="gap:8px;margin-top:14px">' + audBtn('all', 'كل الأعضاء') + audBtn('members', 'أعضاء محددين') + '</div>' +
+      (f.aud === 'members'
+        ? '<div style="margin-top:12px">' +
+            '<input class="search" id="annq" placeholder="دوّر باسم العضو أو معرفه" value="' + esc(st.annQ || '') + '" oninput="annQ(this.value)" style="width:100%">' +
+            '<div id="annfound" style="margin-top:8px">' + annFoundHtml() + '</div>' +
+            '<div id="annpicked">' + annPickedHtml() + '</div>' +
+          '</div>'
+        : '') +
+      '<div style="margin-top:14px">' +
+        '<input class="sel" id="annexp" type="datetime-local" value="' + esc(f.expires || '') + '" onchange="annSet(\'expires\',this.value)" style="width:100%">' +
+        '<div class="hint" style="margin-top:6px">تاريخ الانتهاء اختياري — لو سيبته فاضي الإعلان بيفضل لحد ما توقفه.</div>' +
+        '<div class="hint" id="anexpmsg" style="color:#FFB3B3;margin-top:4px"></div>' +
+      '</div>' +
+      '<div class="row between" style="margin-top:16px">' +
+        '<div class="count" id="annreach">' + annReachHtml() + '</div>' +
+        '<button class="btn" id="annnext" type="button" onclick="annReviewOn()" ' + ((!annValid() || st.demo || !st.owner) ? 'disabled' : '') + '>مراجعة وإرسال</button>' +
+      '</div>' +
+      '<div class="hint" style="margin-top:10px">الإعلان بيظهر جوه التطبيق كصندوق فيه × للإغلاق. أول ما العضو يقفله، مش بيرجع له تاني — عشان كده الإرسال بيتم بعد مراجعة.</div>' +
+    '</div></div>';
+  html += viewAnnList();
+  return html;
+}
+
+function viewAnnReview(){
+  const f = ANNF();
+  const n = annReachCount();
+  const banned = annBannedPicked();
+  const exp = f.expires ? new Date(f.expires) : null;
+  const audLine = f.aud === 'all'
+    ? 'لكل الأعضاء'
+    : 'لأعضاء محددين: ' + annPickedList().map((m) => esc(m.name || 'عضو')).join('، ');
+  const expLine = exp && !isNaN(exp) ? 'هيختفي لوحده بعد ' + annWhen(exp.toISOString()) : 'مفيش تاريخ انتهاء — بيفضل لحد ما توقفه';
+  const busy = st.annBusy === 'create';
+  return '<div class="card"><div class="card-h"><h2>مراجعة قبل الإرسال</h2><div class="spacer"></div><span class="badge">مش هينفع أرجّعه</span></div>' +
+    '<div class="card-b">' +
+      '<div class="rev"><div class="rt">' + esc(f.title) + '</div><div class="rb">' + esc(f.body) + '</div></div>' +
+      '<div style="margin-top:12px;font-size:13px;line-height:2">' +
+        '<div><b style="color:var(--y)">هيوصل لـ ' + cnt(n, PL.member) + '</b></div>' +
+        '<div class="hint">' + audLine + '</div>' +
+        '<div class="hint">' + expLine + '</div>' +
+        '<div class="hint">هيتبعت إشعار جوه التطبيق لكل واحد فيهم، وبوش على الأجهزة اللي مفعّلة الإشعارات.</div>' +
+        (banned.length ? '<div class="hint" style="color:#FFB3B3">' + (banned.length === 1 ? 'فيه عضو موقوف في القائمة، ومش هيوصله حاجة.' : 'فيه ' + num(banned.length) + ' أعضاء موقوفين في القائمة، ومش هيوصلهم حاجة.') + '</div>' : '') +
+      '</div>' +
+      '<div class="row" style="gap:8px;margin-top:16px">' +
+        '<button class="btn" type="button" onclick="sendAnn()" ' + (busy ? 'disabled' : '') + '>' + (busy ? 'بيتبعت...' : 'أكد الإرسال') + '</button>' +
+        '<button class="btn ghost" type="button" onclick="annReviewOff()">رجوع للتعديل</button>' +
+      '</div>' +
+      '<div class="hint" style="margin-top:10px">الإعلان مش بيتشال من التطبيق بعد ما يتبعت، واللي قفل الصندوق مش بيرجع له.</div>' +
+    '</div></div>';
+}
+
+function annErr(t){
+  const s = String(t || '');
+  if (/الإعلانات للأدمن بس/.test(s)) return 'الحساب ده مش حساب مالك';
+  if (/الإعلان من غير عنوان/.test(s)) return 'اكتب عنوان الإعلان';
+  if (/الإعلان من غير نص/.test(s)) return 'اكتب نص الإعلان';
+  if (/لازم تحدد عضو/.test(s)) return 'اختار عضو واحد على الأقل';
+  if (/مفيش عضو صالح/.test(s)) return 'الأعضاء اللي اختارتهم مش موجودين';
+  if (/سجل دخول/.test(s)) return 'لازم تسجل دخول تاني';
+  if (/مفيش إعلان/.test(s)) return 'مفيش إعلان بالمعرّف ده';
+  if (/permission denied|42501|does not exist|PGRST202/i.test(s)) return 'السيرفر مش جاهز للإعلانات دلوقتي';
+  return 'مش قادر أعمل العملية، جرّب تاني';
+}
+
+async function sendAnn(){
+  const f = ANNF();
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  if (!annValid()){ toast('لسه فيه حاجة ناقصة في الإعلان'); return; }
+  const n = annReachCount();
+  st.annBusy = 'create'; render();
+  try{
+    const body = {
+      p_title: String(f.title).trim(),
+      p_body: String(f.body).trim(),
+      p_audience: f.aud,
+      p_members: f.aud === 'members' ? f.members.slice() : null,
+      p_expires: f.expires ? new Date(f.expires).toISOString() : null
+    };
+    const r = await api('/rest/v1/rpc/announcement_create', { method:'POST', body: JSON.stringify(body) });
+    if (!r.ok){
+      const t = await r.text();
+      toast(annErr(t)); console.warn('announcement_create', r.status, t);
+      return;
+    }
+    st.annReview = false; st.annForm = null; st.annQ = '';
+    toast('الإعلان اتبعت لـ ' + cnt(n, PL.member));
+    await loadAll();
+  }catch(e){ toast('النت قطع، جرّب تاني'); }
+  finally{ st.annBusy = ''; render(); }
+}
+
+async function loadAnnouncements(){
+  try{
+    const r = await api('/rest/v1/rpc/announcements_list', { method:'POST', body: '{}' });
+    if (!r.ok){ st.anns = []; st.annErr = true; console.warn('announcements_list', r.status, await r.text()); return; }
+    const rows = await r.json();
+    st.anns = Array.isArray(rows) ? rows : [];
+    st.annErr = false;
+  }catch(e){ st.anns = []; st.annErr = true; }
+}
+
+function annTargetNames(a){
+  const ids = Array.isArray(a.target_members) ? a.target_members : [];
+  if (!ids.length) return '';
+  const names = ids.map((id) => { const m = (st.members || []).find((x) => x.id === id); return m ? (m.name || 'عضو') : ''; }).filter(Boolean);
+  if (!names.length) return '';
+  return names.length > 3 ? names.slice(0, 3).join('، ') + ' و' + num(names.length - 3) + ' غيرهم' : names.join('، ');
+}
+
+function annRow(a){
+  const live = annLive(a);
+  const stateBadge = a.active
+    ? (live ? '<span class="badge">شغال</span>' : '<span class="badge" style="color:#8E96A3;border-color:rgba(255,255,255,.12);background:rgba(255,255,255,.04)">خلص وقته</span>')
+    : '<span class="badge" style="color:#8E96A3;border-color:rgba(255,255,255,.12);background:rgba(255,255,255,.04)">متوقف</span>';
+  const targets = Number(a.targets || 0);
+  const who = a.audience === 'all' ? 'كل الأعضاء' : (targets ? cnt(targets, PL.member) + ' محددين' : 'أعضاء محددين');
+  const names = annTargetNames(a);
+  const dismissed = Number(a.dismissed || 0);
+  const txt = String(a.body || '');
+  const snippet = txt.length > 160 ? txt.slice(0, 160) + '…' : txt;
+  const meta = [who, when(a.created_at)].join(' · ');
+  const busyStop = st.annBusy === 'stop:' + a.id;
+  const busyResend = st.annBusy === 'resend:' + a.id;
+  let acts = '';
+  if (a.active) acts += '<button class="iconbtn" type="button" onclick="annAskStop(\'' + a.id + '\')">إيقاف</button>';
+  if (live) acts += '<button class="iconbtn" type="button" onclick="annAskResend(\'' + a.id + '\')">إعادة إرسال</button>';
+  let extra = '';
+  if (st.annStop === a.id){
+    extra = '<div class="warn" style="margin-top:9px">الإيقاف بيشيل الصندوق من التطبيق على طول، ومفيش رجوع فيه من هنا.' +
+      '<div class="row" style="gap:8px;margin-top:9px">' +
+      '<button class="btn sm danger" type="button" onclick="annStop(\'' + a.id + '\')" ' + (busyStop ? 'disabled' : '') + '>' + (busyStop ? 'بيتوقف...' : 'متأكد، وقفه') + '</button>' +
+      '<button class="btn sm ghost" type="button" onclick="annCancelStop()">إلغاء</button></div></div>';
+  }
+  if (st.annResend === a.id){
+    extra = '<div class="demo" style="margin-top:9px">إعادة الإرسال بتبعت نفس الإعلان تاني كإشعار جديد. اللي قفل الصندوق قبل كده مش هيرجع له — الصندوق مش بيرجع للحد اللي قفله، والإشعار بس هو اللي بيروح تاني. لو عايز يوصله من جديد، الأفضل تبعت إعلان جديد.' +
+      '<div class="row" style="gap:8px;margin-top:9px">' +
+      '<button class="btn sm" type="button" onclick="annResendNow(\'' + a.id + '\')" ' + (busyResend ? 'disabled' : '') + '>' + (busyResend ? 'بيتبعت...' : 'متأكد، ابعته تاني') + '</button>' +
+      '<button class="btn sm ghost" type="button" onclick="annCancelResend()">إلغاء</button></div></div>';
+  }
+  return '<div class="rw" style="align-items:flex-start;cursor:default;flex-wrap:wrap">' +
+    '<div class="t">' +
+      '<div class="row between" style="gap:8px"><b style="flex:1;min-width:0;white-space:normal">' + esc(a.title || 'إعلان') + '</b>' + stateBadge + '</div>' +
+      '<small style="white-space:normal">' + meta + (names ? ' · ' + esc(names) : '') + (dismissed ? ' · قفله ' + cnt(dismissed, PL.member) : '') + '</small>' +
+      '<div class="ptxt">' + esc(snippet) + '</div>' +
+      (acts ? '<div class="row" style="gap:6px;margin-top:8px">' + acts + '</div>' : '') +
+      extra +
+    '</div></div>';
+}
+
+function viewAnnList(){
+  const list = st.anns || [];
+  let inner;
+  if (st.annErr) inner = '<div class="empty"><b>مش قادر أجيب قائمة الإعلانات دلوقتي</b>الإرسال شغال عادي، بس القائمة نفسها محتاجة حاجة على السيرفر لسه مش متظبطة.</div>';
+  else if (!list.length) inner = '<div class="empty"><b>لسه مفيش إعلانات</b>أول ما تبعت إعلان هيظهر هنا مع اللي وصله وحالته.</div>';
+  else inner = '<div class="lst" style="border:0;border-radius:0">' + list.map(annRow).join('') + '</div>';
+  return '<div class="card"><div class="card-h"><h2>الإعلانات اللي اتبعتت</h2><div class="spacer"></div><span class="badge">' + cnt(list.length, PL.ann) + '</span></div>' + inner + '</div>';
+}
+
+function annAskStop(id){ st.annResend = null; st.annStop = (st.annStop === id ? null : id); render(); }
+function annCancelStop(){ st.annStop = null; render(); }
+function annAskResend(id){ st.annStop = null; st.annResend = (st.annResend === id ? null : id); render(); }
+function annCancelResend(){ st.annResend = null; render(); }
+
+async function annStop(id){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  st.annBusy = 'stop:' + id; render();
+  try{
+    const r = await api('/rest/v1/rpc/announcement_deactivate', { method:'POST', body: JSON.stringify({ p_id: id }) });
+    if (!r.ok){ toast(annErr(await r.text())); return; }
+    st.annStop = null;
+    toast('الإعلان اتوقف — مش هيظهر تاني لأي حد');
+    await loadAnnouncements();
+  }catch(e){ toast('النت قطع، جرّب تاني'); }
+  finally{ st.annBusy = ''; render(); }
+}
+
+async function annResendNow(id){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  st.annBusy = 'resend:' + id; render();
+  try{
+    const r = await api('/rest/v1/rpc/announcement_send', { method:'POST', body: JSON.stringify({ p_id: id }) });
+    if (!r.ok){ toast(annErr(await r.text())); return; }
+    const n = Number(await r.json().catch(() => 0)) || 0;
+    st.annResend = null;
+    toast('اتبعت تاني لـ ' + cnt(n, PL.member));
+    await loadAnnouncements();
+  }catch(e){ toast('النت قطع، جرّب تاني'); }
+  finally{ st.annBusy = ''; render(); }
 }
 </script>
 </body>
