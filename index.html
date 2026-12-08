@@ -945,7 +945,7 @@ function viewMember(){
         </div>
       </div>` : ''}
       ${st.confirmMember === m.id ? `<div class="notec">
-        <div class="hint" style="font-size:12.5px;color:var(--mut);line-height:1.8">هيتمسح كل بوستاته وتعليقاته ولايكاته، ورسايله وتحدياته اللي هو طرف فيها. الحساب نفسه بيفضل زي ما هو، ومستواه ونقطه وتقدمه في الدروس مش بيتمسحو.</div>
+        <div class="hint" style="font-size:12.5px;color:var(--mut);line-height:1.8">هيتمسح كل بوستاته وتعليقاته ولايكاته. الحساب نفسه بيفضل زي ما هو، ومستواه ونقطه وتقدمه في الدروس مش بيتمسحو، ورسايله وتحدياته مش بتتمسح.</div>
         <div class="row" style="margin-top:10px">
           <button class="btn sm danger" type="button" onclick="doMemberRemove('${m.id}')" ${st.memberRemoveBusy ? 'disabled' : ''}>${st.memberRemoveBusy ? '...' : 'متأكد، امسح بوستاته'}</button>
           <button class="btn sm ghost" type="button" onclick="cancelReport()">إلغاء</button>
@@ -1359,20 +1359,26 @@ async function doMemberRemove(uid){
   st.confirmMember = null;
   st.memberRemoveBusy = true; render();
   try{
-    const r = await api('/rest/v1/rpc/member_remove', { method:'POST', body: JSON.stringify({ uid:uid }) });
-    const t = await r.text();
+    /* member_wipe بتمسح فعلاً: البوستات والتعليقات واللايكات بتتشال من الجداول،
+       وترجّع عدد اللي اتمسح. مفيش إخفاء ومفيش رسالة بتقول اتمسح وهو لسه موجود. */
+    const r = await api('/rest/v1/rpc/member_wipe', { method:'POST', body: JSON.stringify({ p_uid:uid }) });
+    const t = (await r.text()).replace(/^"|"$/g,'');
+    if (r.status === 404) { toast('الوظيفة اللي بتمسح فعلاً لسه متركبتش على السيرفر (member_wipe) — ركّبها الأول'); return; }
     if (!r.ok) throw new Error(t);
-    toast(t.replace(/"/g,'') === 'removed' ? 'بوستات العضو اتشالت' : arErr(t));
-  }catch(e){ toast('مش عارف أشيلها'); console.warn('member_remove', e); }
+    toast(t || 'اتمسح');
+  }catch(e){ toast('مش عارف أشيلها'); console.warn('member_wipe', e); }
   finally { st.memberRemoveBusy = false; }
   await loadAll(); render();
 }
 
-function viewMembers(){
+function membersCountHtml(){
   const q0 = String(st.q || '').trim().toLowerCase();
   const all = (st.members || []).length;
   const shown = q0 ? (st.members || []).filter((m) => String(m.name || '').toLowerCase().indexOf(q0) >= 0 || String(m.handle || '').toLowerCase().indexOf(q0) >= 0).length : all;
-  return '<div class="cntline">' + (q0 ? (cnt(shown, PL.member) + ' من ' + num(all)) : cnt(all, PL.member)) + '</div>' +
+  return q0 ? (cnt(shown, PL.member) + ' من ' + num(all)) : cnt(all, PL.member);
+}
+function viewMembers(){
+  return '<div class="cntline">' + membersCountHtml() + '</div>' +
     '<div class="srch"><input id="q" placeholder="دوّر بالاسم" value="' + esc(st.q || '') + '" oninput="onSearch(this.value)"></div>' +
     ((st.members || []).length >= 500 ? '<div class="hint" style="padding:0 4px 8px">بيظهر أول 500 عضو بس — فيه أكتر.</div>' : '') +
     '<div id="listbox" class="mlist">' + membersListHtml() + '</div>';
@@ -1495,7 +1501,11 @@ function onSearch(v){
   st.q = v;
   const box = document.getElementById('listbox');
   if (!box) { render(); return; }
-  if (st.tab === 'members') box.innerHTML = membersListHtml();
+  if (st.tab === 'members') {
+    box.innerHTML = membersListHtml();
+    /* العدد بيتحرك مع كل حرف زي القائمة نفسها، مش بعد إعادة رسم */
+    const cl = document.querySelector('.cntline'); if (cl) cl.innerHTML = membersCountHtml();
+  }
   else if (st.tab === 'posts') box.innerHTML = postsListHtml();
   else if (st.tab === 'points') box.innerHTML = pointsListHtml();
   if (st.tab === 'posts') hydrateMedia(box);
@@ -1858,7 +1868,9 @@ function viewChals(){
   return '<div class="card"><div class="card-h"><h2>وقت التحدي</h2><div class="spacer"></div><span class="badge">' + num(openN) + ' شغّال</span></div>' +
     '<div class="card-b">' +
       field('csQ', cs.question_seconds, 'ثواني السؤال الواحد — السيرفر بيرفض أي إجابة بعد الوقت ده') +
-      field('csE', cs.request_expiry_seconds, 'ثواني الرد على طلب التحدي قبل ما يبقى منتهي وقته') +
+      field('csE', (Number(cs.request_expiry_seconds) > 3600 ? 3600 : cs.request_expiry_seconds),
+        'ثواني الرد على طلب التحدي قبل ما يبقى منتهي وقته — من 10 لـ 3600' +
+        (Number(cs.request_expiry_seconds) > 3600 ? '. المحفوظ على السيرفر دلوقتي ' + num(cs.request_expiry_seconds) + '، والحفظ من هنا بينزّله لـ 3600 لأن السيرفر بيرفض أي رقم أكبر' : '')) +
       '<button class="btn sm" type="button" onclick="saveChalSettings()" ' + (st.demo ? 'disabled' : '') + '>احفظ الوقت</button>' +
       '<div class="hint" id="csMsg" style="margin-top:8px"></div>' +
       '<div class="hint" style="margin-top:8px;font-size:12px">التغيير بيسري من لحظة الحفظ على أي تحدي جديد.</div>' +
@@ -1876,7 +1888,7 @@ async function saveChalSettings(){
   const q = document.getElementById('csQ'), e = document.getElementById('csE'), msg = document.getElementById('csMsg');
   const qv = Number(q && q.value), ev = Number(e && e.value);
   if (!(qv >= 5 && qv <= 300)){ if (msg) msg.textContent = 'ثواني السؤال لازم تكون من 5 لـ 300'; return; }
-  if (!(ev >= 10 && ev <= 86400)){ if (msg) msg.textContent = 'مدة الطلب لازم تكون من 10 لـ 86400 ثانية (24 ساعة)'; return; }
+  if (!(ev >= 10 && ev <= 3600)){ if (msg) msg.textContent = 'مدة الطلب لازم تكون من 10 لـ 3600 ثانية (ساعة)'; return; }
   if (msg) msg.textContent = '…';
   try{
     const r = await api('/rest/v1/rpc/admin_set_challenge_settings', { method:'POST', body: JSON.stringify({ p_question_seconds: qv, p_request_expiry_seconds: ev }) });
