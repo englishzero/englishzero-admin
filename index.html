@@ -1537,6 +1537,14 @@ function toggleFire(id){ if (st.demo){ toast('دي معاينة بس'); return; 
 async function setEffect(id, name){
   if (st.demo){ toast('دي معاينة بس'); return; }
   try{
+    if (name && name !== 'none'){
+      const gr = await api('/rest/v1/rpc/admin_grant_item', { method:'POST', body: JSON.stringify({ target:id, p_item:'effect:' + name }) });
+      if (!gr.ok){
+        console.warn('grant effect item failed', gr.status, await gr.text());
+        toast('مش قادر أسجّل التأثير كمملوك للعضو، فمحفظتوش');
+        return;
+      }
+    }
     const r = await api('/rest/v1/rpc/set_name_effect', { method:'POST', body: JSON.stringify({ target:id, val:name }) });
     if (!r.ok){
       const t = await r.text();
@@ -1546,14 +1554,6 @@ async function setEffect(id, name){
       else if (/no such profile/i.test(t)) msg = 'العضو ده مش موجود';
       toast(msg); console.warn('name_effect failed', r.status, t);
       await loadAll(); render(); return;
-    }
-    if (name && name !== 'none'){
-      const gr = await api('/rest/v1/rpc/admin_grant_item', { method:'POST', body: JSON.stringify({ target:id, p_item:'effect:' + name }) });
-      if (!gr.ok){
-        console.warn('grant effect item failed', gr.status, await gr.text());
-        toast('التأثير اتحط على البروفيل بس معملش مملوك للعضو في المتجر، جرّب تاني');
-        await loadAll(); render(); return;
-      }
     }
     const m = st.members.find((x) => x.id === id);
     if (m) m.name_effect = (name && name !== 'none') ? name : null;
