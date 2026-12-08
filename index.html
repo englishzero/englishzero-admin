@@ -437,8 +437,20 @@ function when(iso){
     return d.toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'}) + ' ' + d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   }catch(e){ return ''; }
 }
+/* نص جاي من السيرفر ممكن يوصل مقروء غلط (UTF-8 اتقري Latin-1): بنصلحه قبل أي عرض،
+   عشان رسالة عربية ماتطلعش «Ø§ØªÙ…» قدام المالك. */
+function fixMojibake(v){
+  const t = String(v == null ? '' : v);
+  if (!/[\u00C2\u00C3\u00D8\u00D9\u00E2\u00F0]/.test(t)) return t;
+  try{
+    const b = new Uint8Array(t.length);
+    for (let i = 0; i < t.length; i++){ const c = t.charCodeAt(i); if (c > 255) return t; b[i] = c; }
+    const out = new TextDecoder('utf-8', { fatal:false }).decode(b);
+    return /[\u0600-\u06FF]/.test(out) ? out : t;
+  }catch(e){ return t; }
+}
 function toast(msg){
-  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  const t = $('#toast'); t.textContent = fixMojibake(msg); t.classList.add('on');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2600);
 }
 const IC = {
@@ -595,7 +607,7 @@ async function loadMe(){
 }
 async function loadAll(){
   const [pm, pn, pf, pc, ps, pch, pcs, prl] = await Promise.all([
-    api('/rest/v1/profiles?select=id,name,handle,avatar_url,level,xp,xp_balance,free_calls,ornament,name_effect,banned,created_at,is_admin&order=xp.desc&limit=500'),
+    api('/rest/v1/profiles?select=id,name,handle,avatar_url,level,xp,xp_balance,free_calls,ornament,name_effect,created_at&order=xp.desc&limit=500'),
     api('/rest/v1/posts?link_url=eq.' + M.notice + '&select=id,body,created_at&order=created_at.desc&limit=50'),
     api('/rest/v1/posts?link_url=eq.' + M.fx + '&select=id,body,created_at&order=created_at.desc&limit=200'),
     api('/rest/v1/certificates?select=user_id,title,serial,level,issued_at,revoked,kind&order=issued_at.desc&limit=200'),
@@ -606,6 +618,18 @@ async function loadAll(){
   ]);
   await loadReports();
   st.members = pm.ok ? (await pm.json()) : [];
+  /* is_admin و banned مابقوش يتقروا من الجدول لأي عضو: الدالة دي بترجّعهم للمالك بس.
+     لو الدالة لسه مش متركبة، الصفحة بتشتغل من غير الشارات وبتقول إنها مش عارفة. */
+  st.flagsMissing = false;
+  try {
+    const pfl = await api('/rest/v1/rpc/admin_member_flags', { method:'POST', body: '{}' });
+    if (pfl.ok) {
+      const fl = await pfl.json();
+      const by = {};
+      (Array.isArray(fl) ? fl : []).forEach(function (f) { by[String(f.id)] = f; });
+      st.members.forEach(function (m) { const f = by[String(m.id)]; if (f) { m.is_admin = !!f.is_admin; m.banned = !!f.banned; } });
+    } else if (pfl.status === 404) { st.flagsMissing = true; }
+  } catch (e) { st.flagsMissing = true; }
   await loadAvatarVersions();
   st.chals = pch.ok ? (await pch.json()) : [];
   st.chalSettings = pcs.ok ? (((await pcs.json())[0]) || null) : (st.chalSettings || null);
@@ -714,14 +738,25 @@ async function dlgOk(){
   try{ if (DLG.onok) await DLG.onok(); }catch(e){ console.warn('dlg', e); } finally { if (b) b.disabled = false; }
 }
 function arErr(t){
-  const s = String(t || '');
+  const s = fixMojibake(t);
   if (/forbidden/i.test(s)) return 'الصلاحية مرفوضة — العملية دي للمالك بس';
   if (/admin only/i.test(s)) return 'الحساب ده مش حساب مالك';
   if (/no such|not found/i.test(s)) return 'مفيش حاجة بالمعرف ده';
   if (/duplicate|unique/i.test(s)) return 'الحاجة دي موجودة بالفعل';
   return 'السيرفر رفض العملية';
 }
+function xpErr(t){
+  const s = fixMojibake(t);
+  if (/XP001/.test(s) || /مش كافية/.test(s)) return 'رصيد العضو مش كافي للخصم، الرصيد زي ما هو';
+  if (/XP002/.test(s) || /كسبه/.test(s)) return 'الخصم ده هيوصل ترتيب العضو تحت اللي كسبه من المستويات، اتعمل رفض ومفيش حاجة اتغيرت';
+  if (/XP003/.test(s)) return 'الرقم لازم يبقى صحيح ومش صفر';
+  if (/سبب|note/i.test(s) && /قصير|3/.test(s)) return 'اكتب سبب التغيير (3 حروف على الأقل)';
+  if (/ez_forbidden|forbidden/i.test(s)) return 'الصلاحية مرفوضة — العملية دي للمالك بس';
+  if (/مفيش عضو|not found/i.test(s)) return 'العضو ده مش موجود';
+  return 'مش قادر أعدّل النقاط، الرصيد زي ما هو';
+}
 function noteErr(t){
+  t = fixMojibake(t);
   if (/أطول من 200/.test(t)) return 'الإشعار أطول من 200 حرف، اختصر النص';
   if (/قصير/.test(t)) return 'الإشعار قصير، لازم 3 حروف على الأقل';
   if (/admin only/i.test(t)) return 'الحساب ده مش حساب مالك';
@@ -1064,7 +1099,7 @@ async function saveXp(id){
   try{
     const r = await api('/rest/v1/rpc/admin_add_xp', { method:'POST', body: JSON.stringify({ target: id, amount: amt, note: note }) });
     const t = await r.text();
-    if (!r.ok){ if (msg) msg.textContent = noteErr(t) || 'مش ممكن تغيّر الرصيد بالرقم ده.'; return; }
+    if (!r.ok){ if (msg) msg.textContent = xpErr(t); return; }
     const bal = Number(t);
     const m = st.members.find((x) => x.id === id); if (m) m.xp_balance = bal;
     st.pointsFor = null;
@@ -1304,6 +1339,7 @@ async function doBan(id, ban){
 }
 
 function chalErr(t){
+  t = fixMojibake(t);
   if (/CH001|تحدي شغال بالفعل/.test(t)) return 'واحد من الطرفين عنده تحدي شغال بالفعل';
   if (/CH002|نفسه/.test(t)) return 'مش ممكن حد يتحدى نفسه';
   if (/CH003|مفيش عضو/.test(t)) return 'مفيش عضو بالمعرّف ده';
@@ -1362,10 +1398,15 @@ async function doMemberRemove(uid){
     /* member_wipe بتمسح فعلاً: البوستات والتعليقات واللايكات بتتشال من الجداول،
        وترجّع عدد اللي اتمسح. مفيش إخفاء ومفيش رسالة بتقول اتمسح وهو لسه موجود. */
     const r = await api('/rest/v1/rpc/member_wipe', { method:'POST', body: JSON.stringify({ p_uid:uid }) });
-    const t = (await r.text()).replace(/^"|"$/g,'');
+    const raw = (await r.text()).replace(/^"|"$/g,'');
     if (r.status === 404) { toast('الوظيفة اللي بتمسح فعلاً لسه متركبتش على السيرفر (member_wipe) — ركّبها الأول'); return; }
-    if (!r.ok) throw new Error(t);
-    toast(t || 'اتمسح');
+    if (!r.ok) throw new Error(fixMojibake(raw));
+    let j = null; try { j = JSON.parse(raw); } catch (e) {}
+    if (j && typeof j === 'object' && j.posts !== undefined) {
+      toast('اتمسح ' + num(Number(j.posts) || 0) + ' بوست و' + num(Number(j.comments) || 0) + ' تعليق و' + num(Number(j.likes) || 0) + ' لايك');
+    } else {
+      toast(fixMojibake(raw) || 'اتمسح');
+    }
   }catch(e){ toast('مش عارف أشيلها'); console.warn('member_wipe', e); }
   finally { st.memberRemoveBusy = false; }
   await loadAll(); render();
@@ -1774,7 +1815,7 @@ function viewPoints(){
   return '<div class="srch"><input id="q" placeholder="دوّر بالاسم" value="' + esc(st.q || '') + '" oninput="onSearch(this.value)">' +
     '<span class="end">' + num((st.members || []).reduce((a, m) => a + Number(m.xp || 0), 0)) + ' نقطة مكتسبة · ' + num((st.members || []).reduce((a, m) => a + Number(m.xp_balance || 0), 0)) + ' متاحة</span></div>' +
     '<div id="listbox">' + pointsListHtml() + '</div>' +
-    '<div class="hint" style="padding:0 4px;line-height:1.9">كل تعديل بيتكتب في سجل النقاط بسبب.<br>الرصيد بيبقى مجموع السجل بالظبط، والرقم السالب بيخصم.</div>';
+    '<div class="hint" style="padding:0 4px;line-height:1.9">كل تعديل بيتكتب في سجل النقاط مرة واحدة بسبب.<br>التعديل بيحرك الرصيد والترتيب مع بعض، والرقم السالب بيخصم ومش بينزل تحت الصفر.</div>';
 }
 function pointsListHtml(){
   const q = String(st.q || '').trim().toLowerCase();
@@ -1798,7 +1839,7 @@ function pointsRow(m){
   '</div>';
 }
 const DEL_FN = '/functions/v1/delete-account';
-const DEL_LABEL = { posts:'بوست', comments:'تعليق', likes:'لايك', messages:'رسالة', notifications:'إشعار', grants:'تاج/إطار', certificates:'شهادة', storage_objects:'ملف', profile:'البروفيل', profiles:'البروفيل', progress:'تقدم الدروس', level_passes:'مستويات عدّاها', review_cards:'كروت المراجعة', challenge_rounds:'جولات التحدي', challenges:'تحديات', comment_likes:'لايكات التعليقات', follows:'متابعات', sessions:'جلسات', avatars:'صور', ornaments:'زينة', shop:'مشتريات', xp_log:'سجل النقاط', announcements_seen:'إعلانات شافها', push_tokens:'أجهزة الإشعارات', account:'الحساب' };
+const DEL_LABEL = { posts:'بوست', comments:'تعليق', likes:'لايك', messages:'رسالة', notifications:'إشعار', grants:'تاج/إطار', certificates:'شهادة', storage_objects:'ملف', profile:'البروفيل', profiles:'البروفيل', progress:'تقدم الدروس', level_passes:'مستويات عدّاها', review_cards:'كروت المراجعة', challenge_rounds:'جولات التحدي', challenges:'تحديات', comment_likes:'لايكات التعليقات', follows:'متابعات', sessions:'جلسات', avatars:'صور', ornaments:'زينة', shop:'مشتريات', xp_ledger:'سجل النقاط', announcements_seen:'إعلانات شافها', push_tokens:'أجهزة الإشعارات', account:'الحساب' };
 function askDeleteMember(id){
   if (st.demo){ toast('دي معاينة بس'); return; }
   const m = st.members.find(function(x){ return x.id === id; }); if (!m) return;
@@ -1892,7 +1933,7 @@ async function saveChalSettings(){
   if (msg) msg.textContent = '…';
   try{
     const r = await api('/rest/v1/rpc/admin_set_challenge_settings', { method:'POST', body: JSON.stringify({ p_question_seconds: qv, p_request_expiry_seconds: ev }) });
-    if (!r.ok){ if (msg) msg.textContent = 'السيرفر رفض: ' + (await r.text()).slice(0, 160); return; }
+    if (!r.ok){ if (msg) msg.textContent = 'السيرفر رفض: ' + fixMojibake(await r.text()).slice(0, 160); return; }
     if (msg) msg.textContent = 'اتحفظ';
     await loadAll(); render();
     toast('وقت التحدي اتحدث');
