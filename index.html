@@ -407,7 +407,7 @@ const st = {
   memberId: null, banConfirm: false, banBusy: false, chals: [], chalA: '', chalB: '', chalBusy: false, chalMsg: '',
   q: '', noticeText: '', callsRate: null, lessonPoints: null, levelPassPoints: null,
   posts: [], pointsFor: null,
-  anns: [], annErr: false, annBusy: '', annForm: null, annReview: false, annStop: null, annResend: null, annQ: '', annPick: []
+  anns: [], annErr: false, annBusy: '', annForm: null, annReview: false, annStop: null, annResend: null, annAct: null, annQ: '', annPick: []
 };
 
 /* ---------- helpers ---------- */
@@ -1467,7 +1467,7 @@ function markDemoRows(root){
 function setTab(k){
   st.tab = k; st.memberId = null; st.q = ''; st.pointsFor = null;
   st.confirmReport = null; st.confirmMember = null; st.confirmSeason = false;
-  st.annReview = false; st.annStop = null; st.annResend = null;
+  st.annReview = false; st.annStop = null; st.annResend = null; st.annAct = null;
   render(); window.scrollTo(0, 0);
 }
 function onNoticeInput(v){ const v2 = String(v || '').slice(0, 200); st.noticeText = v2; const left = Math.max(0, 200 - v2.length); const el = document.querySelector('.count'); if (el) el.textContent = leftLabel(left); const b = document.querySelector('.card-b .btn'); if (b) b.disabled = !st.owner || st.demo || v2.trim().length < 3 || st.busy === M.notice; }
@@ -2121,6 +2121,7 @@ function annErr(t){
   if (/مفيش عضو صالح/.test(s)) return 'الأعضاء اللي اختارتهم مش موجودين';
   if (/سجل دخول/.test(s)) return 'لازم تسجل دخول تاني';
   if (/مفيش إعلان/.test(s)) return 'مفيش إعلان بالمعرّف ده';
+  if (/خلص وقته|expired/i.test(s)) return 'الإعلان ده خلص وقته، ومش هينفع يتفعّل تاني';
   if (/permission denied|42501|does not exist|PGRST202/i.test(s)) return 'السيرفر مش جاهز للإعلانات دلوقتي';
   return 'مش قادر أعمل العملية، جرّب تاني';
 }
@@ -2184,8 +2185,12 @@ function annRow(a){
   const meta = [who, when(a.created_at)].join(' · ');
   const busyStop = st.annBusy === 'stop:' + a.id;
   const busyResend = st.annBusy === 'resend:' + a.id;
+  const busyAct = st.annBusy === 'activate:' + a.id;
+  const expPast = a.expires_at ? (new Date(a.expires_at).getTime() <= Date.now()) : false;
   let acts = '';
   if (a.active) acts += '<button class="iconbtn" type="button" onclick="annAskStop(\'' + a.id + '\')">إيقاف</button>';
+  else if (expPast) acts += '<span class="hint">الإعلان خلص وقته ومش هينفع يتفعّل تاني</span>';
+  else acts += '<button class="iconbtn" type="button" onclick="annAskAct(\'' + a.id + '\')">تفعيل</button>';
   if (live) acts += '<button class="iconbtn" type="button" onclick="annAskResend(\'' + a.id + '\')">إعادة إرسال</button>';
   let extra = '';
   if (st.annStop === a.id){
@@ -2193,6 +2198,12 @@ function annRow(a){
       '<div class="row" style="gap:8px;margin-top:9px">' +
       '<button class="btn sm danger" type="button" onclick="annStop(\'' + a.id + '\')" ' + (busyStop ? 'disabled' : '') + '>' + (busyStop ? 'بيتوقف...' : 'متأكد، وقفه') + '</button>' +
       '<button class="btn sm ghost" type="button" onclick="annCancelStop()">إلغاء</button></div></div>';
+  }
+  if (st.annAct === a.id){
+    extra = '<div class="demo" style="margin-top:9px">التفعيل بيرجّع الصندوق يظهر تاني للأعضاء اللي في نطاقه ولسه مقفلوهوش، وبيختفي تاني أول ما تاريخ الانتهاء يجي.' +
+      '<div class="row" style="gap:8px;margin-top:9px">' +
+      '<button class="btn sm" type="button" onclick="annActivate(\'' + a.id + '\')" ' + (busyAct ? 'disabled' : '') + '>' + (busyAct ? 'بيتفعّل...' : 'متأكد، فعّله') + '</button>' +
+      '<button class="btn sm ghost" type="button" onclick="annCancelAct()">إلغاء</button></div></div>';
   }
   if (st.annResend === a.id){
     extra = '<div class="demo" style="margin-top:9px">إعادة الإرسال بتبعت نفس الإعلان تاني كإشعار جديد. اللي قفل الصندوق قبل كده مش هيرجع له — الصندوق مش بيرجع للحد اللي قفله، والإشعار بس هو اللي بيروح تاني. لو عايز يوصله من جديد، الأفضل تبعت إعلان جديد.' +
@@ -2219,9 +2230,11 @@ function viewAnnList(){
   return '<div class="card"><div class="card-h"><h2>الإعلانات اللي اتبعتت</h2><div class="spacer"></div><span class="badge">' + cnt(list.length, PL.ann) + '</span></div>' + inner + '</div>';
 }
 
-function annAskStop(id){ st.annResend = null; st.annStop = (st.annStop === id ? null : id); render(); }
+function annAskStop(id){ st.annResend = null; st.annAct = null; st.annStop = (st.annStop === id ? null : id); render(); }
+function annAskAct(id){ st.annStop = null; st.annResend = null; st.annAct = (st.annAct === id ? null : id); render(); }
+function annCancelAct(){ st.annAct = null; render(); }
 function annCancelStop(){ st.annStop = null; render(); }
-function annAskResend(id){ st.annStop = null; st.annResend = (st.annResend === id ? null : id); render(); }
+function annAskResend(id){ st.annStop = null; st.annAct = null; st.annResend = (st.annResend === id ? null : id); render(); }
 function annCancelResend(){ st.annResend = null; render(); }
 
 async function annStop(id){
@@ -2232,6 +2245,19 @@ async function annStop(id){
     if (!r.ok){ toast(annErr(await r.text())); return; }
     st.annStop = null;
     toast('الإعلان اتوقف — مش هيظهر تاني لأي حد');
+    await loadAnnouncements();
+  }catch(e){ toast('النت قطع، جرّب تاني'); }
+  finally{ st.annBusy = ''; render(); }
+}
+
+async function annActivate(id){
+  if (st.demo){ toast('دي معاينة بس'); return; }
+  st.annBusy = 'activate:' + id; render();
+  try{
+    const r = await api('/rest/v1/rpc/announcement_activate', { method:'POST', body: JSON.stringify({ p_id: id }) });
+    if (!r.ok){ toast(annErr(await r.text())); return; }
+    st.annAct = null;
+    toast('الإعلان اتفعّل تاني');
     await loadAnnouncements();
   }catch(e){ toast('النت قطع، جرّب تاني'); }
   finally{ st.annBusy = ''; render(); }
