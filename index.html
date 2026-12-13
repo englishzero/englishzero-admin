@@ -633,6 +633,11 @@ async function loadAll(){
   await loadAvatarVersions();
   st.chals = pch.ok ? (await pch.json()) : [];
   st.chalSettings = pcs.ok ? (((await pcs.json())[0]) || null) : (st.chalSettings || null);
+  st.chalRules = null;
+  try {
+    const pcr = await api('/rest/v1/rpc/challenge_rules', { method:'POST', body: '{}' });
+    if (pcr.ok) { const cj = await pcr.json(); st.chalRules = Array.isArray(cj) ? (cj[0] || null) : (cj || null); }
+  } catch(e){ st.chalRules = null; }
   st.rounds = prl.ok ? (await prl.json()) : [];
   st.notices = pn.ok ? (await pn.json()) : [];
   const fxRows = pf.ok ? (await pf.json()) : [];
@@ -1735,6 +1740,7 @@ function demoData(){
   ];
   st.certs = [{ id:'c1', uid:'d2', title:'خلّص المستوى الثالث', at:new Date(Date.now()-1000*60*60*5).toISOString() }];
   st.chalSettings = { question_seconds:30, request_expiry_seconds:40 };
+  st.chalRules = { reward_win:100, reward_loss:15, daily_paid_limit:5 };
   st.rounds = [
     { id:'r1', challenger_id:'d1', opponent_id:'d2', state:'accepted', created_at:new Date(Date.now()-1000*60*18).toISOString(), expires_at:new Date(Date.now()+1000*60*2).toISOString() },
     { id:'r2', challenger_id:'d3', opponent_id:'d4', state:'pending', created_at:new Date(Date.now()-1000*60*5).toISOString(), expires_at:new Date(Date.now()+1000*35).toISOString() },
@@ -1944,6 +1950,7 @@ function chalStateLabel(s){
 }
 function viewChals(){
   const cs = st.chalSettings || { question_seconds:30, request_expiry_seconds:40 };
+  const cr = st.chalRules || { reward_win:100, reward_loss:15, daily_paid_limit:5 };
   const rows = (st.rounds || []);
   const openN = activeChals();
   const nm = (id) => memberName(id) || 'عضو';
@@ -1967,6 +1974,15 @@ function viewChals(){
       '<div class="hint" id="csMsg" style="margin-top:8px"></div>' +
       '<div class="hint" style="margin-top:8px;font-size:12px">التغيير بيسري من لحظة الحفظ على أي تحدي جديد.</div>' +
     '</div></div>' +
+    '<div class="card"><div class="card-h"><h2>مكافآت التحدي</h2><div class="spacer"></div><span class="badge">من السيرفر</span></div>' +
+    '<div class="card-b">' +
+      field('crWin', cr.reward_win, 'نقاط الفايز — من 0 لـ 10000') +
+      field('crLoss', cr.reward_loss, 'نقاط الخسران — من 0 لـ 10000') +
+      field('crLimit', cr.daily_paid_limit, 'أقصى عدد تحديات مدفوعة للعضو في اليوم — من 1 لـ 100') +
+      '<button class="btn sm" type="button" onclick="saveChalRewards()" ' + (st.demo ? 'disabled' : '') + '>احفظ المكافآت</button>' +
+      '<div class="hint" id="crMsg" style="margin-top:8px"></div>' +
+      '<div class="hint" style="margin-top:8px;font-size:12px">المكافأة بتتحسب على السيرفر من نتيجة الجولة، وأي رقم بيجي من التطبيق بيتجاهل. الحد اليومي بيتطبق على كل عضو لوحده.</div>' +
+    '</div></div>' +
     '<div class="card"><div class="card-h"><h2>التحديات</h2><div class="spacer"></div><span class="hint">آخر ' + num(rows.length) + '</span></div>' +
     (rows.length ? '<div class="lst" style="border:0;border-radius:0">' + rows.map((r) =>
       '<div class="rw" style="cursor:default">' +
@@ -1988,6 +2004,21 @@ async function saveChalSettings(){
     if (msg) msg.textContent = 'اتحفظ';
     await loadAll(); render();
     toast('وقت التحدي اتحدث');
+  }catch(err){ if (msg) msg.textContent = 'النت قطع، جرّب تاني'; }
+}
+async function saveChalRewards(){
+  const w = document.getElementById('crWin'), l = document.getElementById('crLoss'), k = document.getElementById('crLimit'), msg = document.getElementById('crMsg');
+  const wv = Number(w && w.value), lv = Number(l && l.value), kv = Number(k && k.value);
+  if (!(Number.isInteger(wv) && wv >= 0 && wv <= 10000)){ if (msg) msg.textContent = 'نقاط الفايز لازم تكون من 0 لـ 10000'; return; }
+  if (!(Number.isInteger(lv) && lv >= 0 && lv <= 10000)){ if (msg) msg.textContent = 'نقاط الخسران لازم تكون من 0 لـ 10000'; return; }
+  if (!(Number.isInteger(kv) && kv >= 1 && kv <= 100)){ if (msg) msg.textContent = 'الحد اليومي لازم يكون من 1 لـ 100'; return; }
+  if (msg) msg.textContent = '…';
+  try{
+    const r = await api('/rest/v1/rpc/admin_set_challenge_rewards', { method:'POST', body: JSON.stringify({ p_win: wv, p_loss: lv, p_daily_limit: kv }) });
+    if (!r.ok){ if (msg) msg.textContent = 'السيرفر رفض: ' + fixMojibake(await r.text()).slice(0, 160); return; }
+    if (msg) msg.textContent = 'اتحفظ';
+    await loadAll(); render();
+    toast('مكافآت التحدي اتحدثت');
   }catch(err){ if (msg) msg.textContent = 'النت قطع، جرّب تاني'; }
 }
 function viewSettings(){
