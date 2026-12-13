@@ -1487,8 +1487,8 @@ function viewMembers(){
 function membersListHtml(){
   const q = String(st.q || '').trim().toLowerCase();
   const rows = (st.members || []).filter((m) => !q || String(m.name || '').toLowerCase().indexOf(q) >= 0 || String(m.handle || '').toLowerCase().indexOf(q) >= 0);
-  if (!rows.length) return '<div class="card"><div class="empty"><b>' + (st.membersError ? 'مش قادر أقرا الأعضاء' : ((st.members || []).length ? 'مفيش عضو بالاسم ده' : 'لسه مفيش أعضاء')) + '</b>' +
-    (st.membersError ? 'السيرفر مرحّدش الطلب — جرّب تحديث الصفحة.' : ((st.members || []).length ? 'جرّب جزء من الاسم.' : 'أول ما حد يسجل في التطبيق هيظهر هنا.')) + '</div></div>';
+  if (!rows.length) return '<div class="card"><div class="empty"><b>' + (st.membersError ? 'مفيش قائمة محمّلة' : ((st.members || []).length ? 'مفيش عضو بالاسم ده' : 'لسه مفيش أعضاء')) + '</b>' +
+    (st.membersError ? 'جرّب تحديث الصفحة.' : ((st.members || []).length ? 'جرّب جزء من الاسم.' : 'أول ما حد يسجل في التطبيق هيظهر هنا.')) + '</div></div>';
   return '<div class="lst">' + rows.map(memRow).join('') + '</div>';
 }
 
