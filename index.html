@@ -617,7 +617,10 @@ async function loadAll(){
     api('/rest/v1/challenge_rounds_live?select=id,challenger_id,opponent_id,state,created_at,expires_at&order=created_at.desc&limit=100')
   ]);
   await loadReports();
-  st.members = pm.ok ? (await pm.json()) : [];
+  let pm2 = pm;
+  if (!pm2.ok) { try { pm2 = await api('/rest/v1/profiles?select=id,name,handle,avatar_url,level,xp,xp_balance,free_calls,ornament,name_effect,created_at&order=xp.desc&limit=500'); } catch(e){} }
+  if (pm2.ok) { st.members = await pm2.json(); st.membersError = false; }
+  else { st.membersError = true; if (!Array.isArray(st.members)) st.members = []; }
   /* is_admin و banned مابقوش يتقروا من الجدول لأي عضو: الدالة دي بترجّعهم للمالك بس.
      لو الدالة لسه مش متركبة، الصفحة بتشتغل من غير الشارات وبتقول إنها مش عارفة. */
   st.flagsMissing = false;
@@ -1470,11 +1473,13 @@ async function doMemberRemove(uid){
 function membersCountHtml(){
   const q0 = String(st.q || '').trim().toLowerCase();
   const all = (st.members || []).length;
+  if (st.membersError && !all) return 'مش قادر أقرا الأعضاء';
   const shown = q0 ? (st.members || []).filter((m) => String(m.name || '').toLowerCase().indexOf(q0) >= 0 || String(m.handle || '').toLowerCase().indexOf(q0) >= 0).length : all;
   return q0 ? (cnt(shown, PL.member) + ' من ' + num(all)) : cnt(all, PL.member);
 }
 function viewMembers(){
   return '<div class="cntline">' + membersCountHtml() + '</div>' +
+    (st.membersError ? '<div class="hint" style="padding:0 4px 8px;color:#f0b45a">مش قادر أقرا الأعضاء من السيرفر دلوقتي — اللي تحت ممكن يكون قديم. جرّب تحديث الصفحة.</div>' : '') +
     '<div class="srch"><input id="q" placeholder="دوّر بالاسم" value="' + esc(st.q || '') + '" oninput="onSearch(this.value)"></div>' +
     ((st.members || []).length >= 500 ? '<div class="hint" style="padding:0 4px 8px">بيظهر أول 500 عضو بس — فيه أكتر.</div>' : '') +
     '<div id="listbox" class="mlist">' + membersListHtml() + '</div>';
@@ -1482,8 +1487,8 @@ function viewMembers(){
 function membersListHtml(){
   const q = String(st.q || '').trim().toLowerCase();
   const rows = (st.members || []).filter((m) => !q || String(m.name || '').toLowerCase().indexOf(q) >= 0 || String(m.handle || '').toLowerCase().indexOf(q) >= 0);
-  if (!rows.length) return '<div class="card"><div class="empty"><b>' + ((st.members || []).length ? 'مفيش عضو بالاسم ده' : 'لسه مفيش أعضاء') + '</b>' +
-    ((st.members || []).length ? 'جرّب جزء من الاسم.' : 'أول ما حد يسجل في التطبيق هيظهر هنا.') + '</div></div>';
+  if (!rows.length) return '<div class="card"><div class="empty"><b>' + (st.membersError ? 'مش قادر أقرا الأعضاء' : ((st.members || []).length ? 'مفيش عضو بالاسم ده' : 'لسه مفيش أعضاء')) + '</b>' +
+    (st.membersError ? 'السيرفر مرحّدش الطلب — جرّب تحديث الصفحة.' : ((st.members || []).length ? 'جرّب جزء من الاسم.' : 'أول ما حد يسجل في التطبيق هيظهر هنا.')) + '</div></div>';
   return '<div class="lst">' + rows.map(memRow).join('') + '</div>';
 }
 
@@ -1810,7 +1815,7 @@ function viewOverview(){
   const tile = (v, l, cls) => '<div class="kpi' + (cls ? ' ' + cls : '') + '"><b>' + v + '</b><span>' + l + '</span></div>';
   const lastNotice = (st.notices || [])[0];
   let html = '<div class="kpis">' +
-    tile(num(mem), 'عضو') +
+    tile(st.membersError && !mem ? '—' : num(mem), 'عضو') +
     tile(num(posts), 'بوست') +
     tile(num(earned), 'نقطة مكتسبة (عليها الترتيب)') +
     tile(num(bal), 'نقطة متاحة للصرف') +
